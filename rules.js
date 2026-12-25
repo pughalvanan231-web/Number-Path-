@@ -836,3 +836,282 @@
       case "MULTIPLES":
         return "Valid: Multiples of " + ruleState.divisor + " → EXIT";
       case "PRIME_NUMBERS":
+        return "Valid: 2, 3, 5, 7, 11... → EXIT";
+      case "FIBONACCI":
+        return "Valid: 1, 1, 2, 3, 5, 8, 13... → EXIT";
+      case "NUMBER_PATTERN": {
+        const examples = [0, 1, 2, 3, 4].map((k) => ruleState.base + k * ruleState.step).join(", ");
+        return "Valid: " + examples + "... → EXIT";
+      }
+      case "ADDITION":
+        return ruleState.lastValue === -Infinity
+          ? "Pick start number (+" + ruleState.step + ")"
+          : "Next: " + (ruleState.lastValue + ruleState.step);
+      case "SUBTRACTION":
+        return ruleState.lastValue === -Infinity
+          ? "Pick start number (−" + ruleState.step + ")"
+          : "Next: " + (ruleState.lastValue - ruleState.step);
+      case "MULTIPLICATION":
+        return ruleState.lastValue === -Infinity
+          ? "Pick start number (×" + ruleState.factor + ")"
+          : "Next: " + (ruleState.lastValue * ruleState.factor);
+      case "ASCENDING":
+        return ruleState.lastValue === -Infinity
+          ? "Pick any starting number → EXIT"
+          : "Last: " + ruleState.lastValue + " (Next > " + ruleState.lastValue + ")";
+      case "OP_ADDITION":
+      case "OP_SUBTRACTION":
+      case "OP_MULTIPLICATION": {
+        const ch = getActiveChallenge(ruleState);
+        return ch
+          ? "Target = " + ch.target + " (" + ch.left + " " + ch.op + " ? = " + ch.target + ")"
+          : "Reach EXIT";
+      }
+      default:
+        return "Reach EXIT";
+    }
+  }
+
+  function formatTileValue(_mode, value) {
+    return String(value);
+  }
+
+  // ========================================================================
+  // In-Engine BFS Solvability Validator & Impossible-Board Guard
+  // ========================================================================
+
+  const PRIMES_POOL = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53];
+  const FIB_POOL = [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144];
+
+  function generateValidValueForRule(rule, prevValue, stepIndex = 0) {
+    const mode = typeof rule === "string" ? rule : rule.mode;
+    const divisor = (typeof rule === "object" && rule.divisor) || 3;
+    const step = (typeof rule === "object" && rule.step) || 2;
+    const factor = (typeof rule === "object" && rule.factor) || 2;
+    const basePrev = prevValue === -Infinity || prevValue === undefined ? null : prevValue;
+
+    switch (mode) {
+      case "EVEN_NUMBERS":
+      case "MULTIPLES_OF_2":
+        return 2 + (stepIndex % 12) * 2;
+      case "ODD_NUMBERS":
+        return 1 + (stepIndex % 12) * 2;
+      case "MULTIPLES_OF_3":
+        return 3 + (stepIndex % 12) * 3;
+      case "MULTIPLES_OF_5":
+        return 5 + (stepIndex % 12) * 5;
+      case "MULTIPLES":
+        return divisor + (stepIndex % 12) * divisor;
+      case "PRIME_NUMBERS":
+        return PRIMES_POOL[stepIndex % PRIMES_POOL.length];
+      case "FIBONACCI":
+        return FIB_POOL[stepIndex % FIB_POOL.length];
+      case "NUMBER_PATTERN": {
+        const pBase = (typeof rule === "object" && rule.base) || 4;
+        const pStep = (typeof rule === "object" && rule.step) || 4;
+        return pBase + (stepIndex % 10) * pStep;
+      }
+      case "ADDITION":
+        return basePrev === null ? 2 : basePrev + step;
+      case "SUBTRACTION":
+        return basePrev === null ? 30 : basePrev - step;
+      case "MULTIPLICATION":
+        return basePrev === null ? 2 : basePrev * factor;
+      case "ASCENDING":
+        return basePrev === null ? 2 : basePrev + 3;
+      default:
+        return 2 + stepIndex * 2;
+    }
+  }
+
+  function verifyLevelSolvable(level, maxStates = 120000, options = {}) {
+    if (!level || !level.start || !level.goal) {
+      return { solvable: false, minMoves: null, path: [] };
+    }
+
+    const rows = level.rows;
+    const cols = level.cols;
+    const start = options.startPos || level.start;
+    const goal = level.goal;
+
+    if (
+      start.r < 0 || start.r >= rows || start.c < 0 || start.c >= cols ||
+      goal.r < 0 || goal.r >= rows || goal.c < 0 || goal.c >= cols
+    ) {
+      return { solvable: false, minMoves: null, path: [] };
+    }
+
+    const wallSet = new Set((level.walls || []).map((w) => w[0] + "," + w[1]));
+    if (wallSet.has(start.r + "," + start.c) || wallSet.has(goal.r + "," + goal.c)) {
+      return { solvable: false, minMoves: null, path: [] };
+    }
+
+    const numMap = new Map();
+    (level.numbers || []).forEach((n) => numMap.set(n.r + "," + n.c, n));
+
+    const Hazards = NumberPath.Hazards;
+    const initRule = options.initialRuleState
+      ? cloneRuleState(options.initialRuleState)
+      : createRuleState(level);
+    const initHazard = options.initialHazardState
+      ? Hazards.cloneHazardState(options.initialHazardState)
+      : Hazards
+      ? Hazards.createHazardState(level)
+      : null;
+    const initMoves = options.initialMoves || 0;
+
+    function serializeState(r, c, moves, rState, hState) {
+      const brokenKey = hState
+        ? hState.crumbles.map((cr) => (cr.broken ? "1" : "0")).join("")
+        : "";
+      const gateKey = hState
+        ? hState.gates.map((g) => (g.open ? "1" : "0")).join("")
+        : "";
+      const sentKey = hState
+        ? hState.sentinels.map((s) => s.index + ":" + s.dir).join(",")
+        : "";
+      const collectedKey = rState.collectedKeys.slice().sort().join(";");
+      const lastKey =
+        rState.mode === "ASCENDING" ||
+        rState.mode === "ADDITION" ||
+        rState.mode === "SUBTRACTION" ||
+        rState.mode === "MULTIPLICATION"
+          ? String(rState.lastValue)
+          : "";
+      return [
+        r,
+        c,
+        moves % 6,
+        rState.stageIndex,
+        rState.challengeIndex,
+        rState.checkpointOrder || 0,
+        lastKey,
+        collectedKey,
+        rState.activatedOpKeys.join(";"),
+        brokenKey,
+        gateKey,
+        sentKey
+      ].join("|");
+    }
+
+    const queue = [
+      {
+        r: start.r,
+        c: start.c,
+        moves: initMoves,
+        ruleState: initRule,
+        hazardState: initHazard,
+        path: [{ r: start.r, c: start.c }]
+      }
+    ];
+    const visited = new Set([serializeState(start.r, start.c, initMoves, initRule, initHazard)]);
+    const dirs = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1]
+    ];
+
+    function heuristicScore(node) {
+      const dist = Math.abs(goal.r - node.r) + Math.abs(goal.c - node.c);
+      return (
+        node.ruleState.stageIndex * 250 +
+        (node.ruleState.checkpointOrder || 0) * 150 -
+        dist * 3 -
+        node.moves * 0.25
+      );
+    }
+
+    function pqPush(heap, node) {
+      node._prio = heuristicScore(node);
+      heap.push(node);
+      let idx = heap.length - 1;
+      while (idx > 0) {
+        const p = (idx - 1) >> 1;
+        if (heap[p]._prio >= heap[idx]._prio) break;
+        const tmp = heap[p];
+        heap[p] = heap[idx];
+        heap[idx] = tmp;
+        idx = p;
+      }
+    }
+
+    function pqPop(heap) {
+      const top = heap[0];
+      const last = heap.pop();
+      if (heap.length > 0) {
+        heap[0] = last;
+        let idx = 0;
+        const len = heap.length;
+        while (true) {
+          let best = idx;
+          const l = idx * 2 + 1;
+          const r = idx * 2 + 2;
+          if (l < len && heap[l]._prio > heap[best]._prio) best = l;
+          if (r < len && heap[r]._prio > heap[best]._prio) best = r;
+          if (best === idx) break;
+          const tmp = heap[idx];
+          heap[idx] = heap[best];
+          heap[best] = tmp;
+          idx = best;
+        }
+      }
+      return top;
+    }
+
+    let head = 0;
+    let expansions = 0;
+    let heap = null;
+    const FIFO_LIMIT = 3500;
+
+    while ((heap ? heap.length > 0 : head < queue.length) && expansions < maxStates) {
+      if (!heap && expansions >= FIFO_LIMIT) {
+        heap = [];
+        for (let k = head; k < queue.length; k += 1) {
+          pqPush(heap, queue[k]);
+        }
+        queue.length = 0;
+      }
+      const cur = heap ? pqPop(heap) : queue[head++];
+      expansions += 1;
+      for (let i = 0; i < dirs.length; i += 1) {
+        const nr = cur.r + dirs[i][0];
+        const nc = cur.c + dirs[i][1];
+        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) continue;
+
+        if (
+          Hazards &&
+          cur.hazardState &&
+          Hazards.canLeaveRestrictedZone &&
+          !Hazards.canLeaveRestrictedZone(cur.hazardState, cur.r, cur.c, dirs[i][0], dirs[i][1]).ok
+        ) {
+          continue;
+        }
+
+        const key = nr + "," + nc;
+        if (wallSet.has(key)) continue;
+        const nextMoves = cur.moves + 1;
+        if (Hazards && cur.hazardState && Hazards.isTileBlocked(cur.hazardState, nr, nc, nextMoves).blocked) {
+          continue;
+        }
+
+        const nextRule = cloneRuleState(cur.ruleState);
+        const numTile = numMap.get(key);
+        if (numTile) {
+          if (!canStepOnNumber(nextRule, numTile).ok) continue;
+          applyNumberTile(nextRule, numTile);
+        }
+        const opTile = getOpTileAt(level, nr, nc);
+        if (opTile) {
+          if (!canActivateSpecialTile(nextRule, opTile).ok) continue;
+          activateOperationTile(nextRule, opTile);
+        }
+
+        let nextHazard = cur.hazardState && Hazards ? Hazards.cloneHazardState(cur.hazardState) : null;
+        if (Hazards && nextHazard) {
+          const outcome = Hazards.advanceTurn(
+            nextHazard,
+            { r: cur.r, c: cur.c },
+            { r: nr, c: nc },
+            nextMoves
+          );
