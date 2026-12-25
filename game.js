@@ -240,3 +240,245 @@
       }
       if (this.status !== "playing") return;
       if (Math.abs(dr) + Math.abs(dc) !== 1) return;
+
+      const lvl = this.level;
+      const nr = this.player.r + dr;
+      const nc = this.player.c + dc;
+
+      // 1. Bounds check — prevent movement outside the board
+      if (nr < 0 || nr >= lvl.rows || nc < 0 || nc >= lvl.cols) {
+        this.player.triggerBump(dr, dc);
+        this.audio.playInvalid();
+        this.ui.showToast("Cannot move outside the board!", "warning");
+        return;
+      }
+
+      // 1b. Restricted Movement Zone exit check
+      if (NumberPath.Hazards.canLeaveRestrictedZone) {
+        const zoneCheck = NumberPath.Hazards.canLeaveRestrictedZone(
+          this.hazardState,
+          this.player.r,
+          this.player.c,
+          dr,
+          dc
+        );
+        if (!zoneCheck.ok) {
+          this.player.triggerBump(dr, dc);
+          this.board.triggerInvalidFlash(nr, nc);
+          this.audio.playInvalid();
+          this.ui.showToast(zoneCheck.reason, "warning");
+          return;
+        }
+      }
+
+      // 2. Wall check
+      if (this._isWall(nr, nc)) {
+        this.player.triggerBump(dr, dc);
+        this.board.triggerInvalidFlash(nr, nc);
+        this.audio.playInvalid();
+        return;
+      }
+
+      // 3. Static / temporary / toggleable hazard block check
+      const blockCheck = NumberPath.Hazards.isTileBlocked(
+        this.hazardState,
+        nr,
+        nc,
+        this.player.moves + 1
+      );
+      if (blockCheck.blocked) {
+        this.player.triggerBump(dr, dc);
+        this.board.triggerInvalidFlash(nr, nc);
+        this.audio.playInvalid();
+        this.ui.showToast(blockCheck.reason, "warning");
+        return;
+      }
+
+      // 4. Number Rule validation
+      const numTile = this._getNumberAt(nr, nc);
+      if (numTile) {
+        const ruleCheck = NumberPath.Rules.canStepOnNumber(this.ruleState, numTile);
+        if (!ruleCheck.ok) {
+          this.player.triggerBump(dr, dc);
+          this.board.triggerInvalidFlash(nr, nc);
+          this.board.triggerErrorShake();
+          this.audio.playInvalid();
+
+          const penalty = NumberPath.Rules.applyMistakePenalty(this.ruleState, nr, nc);
+          const floatMsg =
+            penalty.lifePenalty > 0
+              ? "-" + penalty.scorePenalty + " · -" + penalty.lifePenalty + "♥"
+              : "-" + penalty.scorePenalty;
+          this.board.spawnFloatingText(nr, nc, floatMsg, "#fb7185");
+          this._syncHUD();
+
+          if (penalty.outOfLives || penalty.exceeded) {
+            this.status = "defeat";
+            this.audio.playGameOver();
+            const defeatReason = penalty.outOfLives
+              ? ruleCheck.reason + " No lives remaining!"
+              : ruleCheck.reason +
+                " Max mistakes reached (" +
+                penalty.mistakes +
+                "/" +
+                penalty.maxMistakes +
+                ").";
+            this.ui.showDefeat({
+              title: "GAME OVER",
+              reason: defeatReason,
+              finalScore: this.ruleState.score,
+              canUndo: !penalty.outOfLives && this.history.length > 0,
+              hideUndo: penalty.outOfLives
+            });
+            return;
+          }
+
+          this.ui.showToast(
+            ruleCheck.reason +
+              " (-" +
+              penalty.scorePenalty +
+              " pts" +
+              (penalty.lifePenalty > 0 ? ", -" + penalty.lifePenalty + " ♥" : "") +
+              ")",
+            "error"
+          );
+          return;
+        }
+      }
+
+      // 4b. Sequential Checkpoint order validation
+      const preSpecialTile = NumberPath.Rules.getSpecialTileAt(lvl, nr, nc);
+      if (preSpecialTile && NumberPath.Rules.canActivateSpecialTile) {
+        const stOrderCheck = NumberPath.Rules.canActivateSpecialTile(
+          this.ruleState,
+          preSpecialTile
+        );
+        if (!stOrderCheck.ok) {
+          this.player.triggerBump(dr, dc);
+          this.board.triggerInvalidFlash(nr, nc);
+          this.board.triggerErrorShake();
+          this.audio.playInvalid();
+          this.ui.showToast(stOrderCheck.reason, "warning");
+          return;
+        }
+      }
+
+      // 5. EXIT unlock check
+      const isGoal = nr === lvl.goal.r && nc === lvl.goal.c;
+      if (isGoal && !NumberPath.Rules.isGoalUnlocked(this.ruleState)) {
+        this.player.triggerBump(dr, dc);
+        this.board.triggerInvalidFlash(nr, nc);
+        this.board.triggerErrorShake();
+        this.audio.playInvalid();
+        this.ui.showToast("Unlock EXIT first!", "warning");
+        return;
+      }
+
+      // Valid move — save undo snapshot before mutating state
+      this._pushHistory();
+
+      const fromPos = { r: this.player.r, c: this.player.c };
+      const toPos = { r: nr, c: nc };
+      this.player.moveTo(nr, nc);
+      this.board.triggerTileSelection(nr, nc);
+
+      // Apply number collection, special tiles & live score updates
+      let collectedNow = false;
+      let specialActivated = null;
+      let ruleChangeInfo = null;
+      const specialTile = NumberPath.Rules.getSpecialTileAt(lvl, nr, nc);
+      if (numTile) {
+        const outcome = NumberPath.Rules.applyNumberTile(this.ruleState, numTile);
+        collectedNow = outcome.newlyCollected;
+        if (collectedNow) {
+          const combo = this.ruleState.collectedKeys.length - 1;
+          this.audio.playCollect(combo);
+          this.board.spawnBurst(nr, nc, "#34d399", 14);
+          if (outcome.pointsAwarded > 0 || outcome.checkpointBonus > 0) {
+            const floatPts =
+              outcome.checkpointBonus > 0
+                ? "+" + outcome.pointsAwarded + " · ⚑ +" + outcome.checkpointBonus
+                : "+" + outcome.pointsAwarded;
+            this.board.spawnFloatingText(nr, nc, floatPts, outcome.checkpointBonus > 0 ? "#fde047" : "#34d399");
+          }
+          if (outcome.ruleChanged) {
+            ruleChangeInfo = { ...outcome, fromCheckpointCount: true };
+          }
+        }
+      } else if (specialTile) {
+        const stOutcome = NumberPath.Rules.activateSpecialTile(this.ruleState, specialTile);
+        if (stOutcome.activated) {
+          specialActivated = stOutcome;
+          this.board.spawnBurst(nr, nc, stOutcome.color, 18);
+          this.board.spawnFloatingText(nr, nc, stOutcome.effectText, stOutcome.color);
+          if (stOutcome.ruleChanged) {
+            ruleChangeInfo = { ...stOutcome, fromSpecialTile: true };
+          }
+        }
+      } else if (!isGoal) {
+        const safePts = NumberPath.Rules.applySafeTileScore(this.ruleState, nr, nc);
+        if (safePts > 0) {
+          this.board.spawnFloatingText(nr, nc, "+" + safePts, "#7dd3fc");
+        }
+      }
+
+      // Advance turn-based hazards
+      const hazardOutcome = NumberPath.Hazards.advanceTurn(
+        this.hazardState,
+        fromPos,
+        toPos,
+        this.player.moves
+      );
+
+      if (hazardOutcome.hit) {
+        this.audio.playHazardHit();
+        this.board.triggerDangerWarning(nr, nc);
+        this.board.spawnFloatingText(nr, nc, "-1 ♥", "#fb7185");
+
+        const lifeResult = NumberPath.Rules.applyLifePenalty(this.ruleState, 1);
+        if (lifeResult.outOfLives) {
+          this.status = "defeat";
+          this.audio.playGameOver();
+          this._syncHUD();
+          this.ui.showDefeat({
+            title: "GAME OVER",
+            reason: "Out of lives! " + hazardOutcome.reason,
+            finalScore: this.ruleState.score,
+            canUndo: false,
+            hideUndo: true
+          });
+          return;
+        }
+
+        // Reset player to latest safe position while keeping the life penalty
+        const preStepSnap = this.history.pop();
+        const safePos = { ...this.player.lastSafePos };
+        const remainingLives = this.ruleState.lives;
+        this.player.restoreSnapshot(preStepSnap.player);
+        this.ruleState = preStepSnap.ruleState;
+        this.ruleState.lives = remainingLives;
+        this.hazardState = preStepSnap.hazardState;
+        this.player.resetToSafePos(safePos);
+        this._syncHUD();
+        this.ui.showToast(
+          "⚠ " + hazardOutcome.reason + " −1 Life! Reset to safe tile.",
+          "error"
+        );
+        return;
+      }
+
+      // Record latest safe position when standing safely
+      if (!NumberPath.Hazards.getCrumbleAt(this.hazardState, nr, nc)) {
+        this.player.markSafePos(nr, nc);
+      }
+
+      if (hazardOutcome.crumbled) {
+        this.audio.playCrumble();
+        this.board.spawnBurst(fromPos.r, fromPos.c, "#94a3b8", 8);
+      }
+
+      if (hazardOutcome.switchToggled) {
+        this.audio.playSwitch();
+        this.board.spawnBurst(nr, nc, "#fbbf24", 12);
+        this.ui.showToast("Laser Gate toggled!", "success");
+      }
