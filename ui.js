@@ -263,3 +263,269 @@
         menuProgressBar: document.getElementById("menu-progress-bar"),
         menuProgressFill: document.getElementById("menu-progress-fill"),
         menuCompletedCount: document.getElementById("menu-completed-count"),
+        menuBestScore: document.getElementById("menu-best-score"),
+        menuStarsCount: document.getElementById("menu-stars-count"),
+        menuLevelsGrid: document.getElementById("menu-levels-grid"),
+        menuToast: document.getElementById("menu-toast"),
+        btnResetProgress: document.getElementById("btn-reset-progress"),
+
+        canvasStage: document.querySelector(".canvas-stage"),
+        tutorialCoach: document.getElementById("tutorial-coach"),
+        tutorialStepText: document.getElementById("tutorial-step-text"),
+        tutorialRuleExplain: document.getElementById("tutorial-rule-explain"),
+
+        boardRuleBanner: document.getElementById("board-rule-banner"),
+        boardRuleStage: document.getElementById("board-rule-stage"),
+        boardRuleTitle: document.getElementById("board-rule-title"),
+        boardRuleCue: document.getElementById("board-rule-cue"),
+        boardRuleNext: document.getElementById("board-rule-next"),
+        boardRulePenalty: document.getElementById("board-rule-penalty"),
+
+        overlayRuleChange: document.getElementById("overlay-rule-change"),
+        ruleChangeKicker: document.getElementById("rule-change-kicker"),
+        ruleChangeTitle: document.getElementById("rule-change-title"),
+        ruleChangeDesc: document.getElementById("rule-change-desc"),
+        btnRuleContinue: document.getElementById("btn-rule-continue"),
+
+        ruleBadge: document.getElementById("rule-badge"),
+        ruleDescription: document.getElementById("rule-description"),
+        ruleExplanation: document.getElementById("rule-explanation"),
+        ruleProgress: document.getElementById("rule-progress"),
+
+        statScore: document.getElementById("stat-score"),
+        statLives: document.getElementById("stat-lives"),
+        statMistakes: document.getElementById("stat-mistakes"),
+        statMoves: document.getElementById("stat-moves"),
+        statTime: document.getElementById("stat-time"),
+        statCheckpoints: document.getElementById("stat-checkpoints"),
+        statBest: document.getElementById("stat-best"),
+
+        btnUndo: document.getElementById("btn-undo"),
+        btnRestart: document.getElementById("btn-restart"),
+        btnPause: document.getElementById("btn-pause"),
+        btnHint: document.getElementById("btn-hint"),
+
+        overlayPause: document.getElementById("overlay-pause"),
+        btnPauseResume: document.getElementById("btn-pause-resume"),
+        btnPauseSound: document.getElementById("btn-pause-sound"),
+        btnPauseRestart: document.getElementById("btn-pause-restart"),
+        btnPauseMenu: document.getElementById("btn-pause-menu"),
+
+        toast: document.getElementById("game-toast"),
+
+        overlayVictory: document.getElementById("overlay-victory"),
+        victoryStars: document.getElementById("victory-stars"),
+        victoryTitle: document.getElementById("victory-title"),
+        victorySubtitle: document.getElementById("victory-subtitle"),
+        victoryBreakdown: document.getElementById("victory-breakdown"),
+        btnVictoryReplay: document.getElementById("btn-victory-replay"),
+        btnVictoryMenu: document.getElementById("btn-victory-menu"),
+        btnVictoryNext: document.getElementById("btn-victory-next"),
+
+        overlayDefeat: document.getElementById("overlay-defeat"),
+        defeatTitle: document.getElementById("defeat-title"),
+        defeatReason: document.getElementById("defeat-reason"),
+        defeatScore: document.getElementById("defeat-score"),
+        btnDefeatUndo: document.getElementById("btn-defeat-undo"),
+        btnDefeatMenu: document.getElementById("btn-defeat-menu"),
+        btnDefeatRestart: document.getElementById("btn-defeat-restart"),
+
+        overlayMasterGate: document.getElementById("overlay-master-gate"),
+        masterGateSeals: document.getElementById("master-gate-seals"),
+        masterGateStageTitle: document.getElementById("master-gate-stage-title"),
+        masterGatePrompt: document.getElementById("master-gate-prompt"),
+        masterGateHint: document.getElementById("master-gate-hint"),
+        masterGateFeedback: document.getElementById("master-gate-feedback"),
+        btnGateChoices: [
+          document.getElementById("btn-gate-choice-0"),
+          document.getElementById("btn-gate-choice-1"),
+          document.getElementById("btn-gate-choice-2"),
+          document.getElementById("btn-gate-choice-3")
+        ],
+
+        modalHowTo: document.getElementById("modal-howto"),
+        btnCloseHowTo: document.getElementById("btn-close-howto")
+      };
+
+      this.introAnimator = new IntroBackgroundAnimator(this.els.introBgCanvas);
+      this._bindButtons();
+      this.introAnimator.start();
+    }
+
+    _loadProgress() {
+      try {
+        const raw = global.localStorage.getItem(PROGRESS_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    _saveProgress() {
+      try {
+        global.localStorage.setItem(PROGRESS_KEY, JSON.stringify(this.progress));
+      } catch (_) {
+        // Ignore storage errors
+      }
+    }
+
+    calculateStars(moves, par, mistakes = 0) {
+      if (moves <= par && mistakes === 0) return 3;
+      if (moves <= par + 4 && mistakes <= 2) return 2;
+      return 1;
+    }
+
+    getScoreBreakdown(moves, par, stars, ruleState) {
+      const pathScore = ruleState ? ruleState.score : 0;
+      const cfg = ruleState ? ruleState.penaltyConfig : NumberPath.Rules.DEFAULT_PENALTY_CONFIG;
+      const clearBonus = cfg.exitClearBonus || 500;
+      const noMistakeBonus = ruleState && ruleState.mistakes === 0 ? cfg.noMistakesBonus || 300 : 0;
+      const livesCount = ruleState ? ruleState.lives : 0;
+      const perLife = cfg.lifeBonusPerLife || 100;
+      const livesBonus = livesCount * perLife;
+      const efficiency = Math.max(0, (par + 4 - moves) * 50) + stars * 200;
+      const total = pathScore + clearBonus + noMistakeBonus + livesBonus + efficiency;
+      return {
+        pathScore,
+        clearBonus,
+        noMistakeBonus,
+        livesCount,
+        livesBonus,
+        efficiency,
+        total
+      };
+    }
+
+    calculateScore(moves, par, stars, ruleState) {
+      return this.getScoreBreakdown(moves, par, stars, ruleState).total;
+    }
+
+    recordWin(level, moves, ruleState) {
+      const mistakes = ruleState ? ruleState.mistakes : 0;
+      const stars = this.calculateStars(moves, level.par, mistakes);
+      const breakdown = this.getScoreBreakdown(moves, level.par, stars, ruleState);
+      const score = breakdown.total;
+      const prev = this.progress[level.id];
+      const bestMoves = prev ? Math.min(prev.bestMoves, moves) : moves;
+      const bestScore = prev ? Math.max(prev.bestScore || 0, score) : score;
+      const bestStars = prev ? Math.max(prev.stars, stars) : stars;
+      this.progress[level.id] = { bestMoves, bestScore, stars: bestStars, completed: true };
+      this._saveProgress();
+      return { stars, score, breakdown };
+    }
+
+    getLevelRecord(levelId) {
+      return this.progress[levelId] || null;
+    }
+
+    isLevelUnlocked(index) {
+      if (index === 0) return true;
+      const prevLevel = NumberPath.LEVELS[index - 1];
+      if (!prevLevel) return false;
+      const prevRec = this.getLevelRecord(prevLevel.id);
+      return Boolean(prevRec && prevRec.completed);
+    }
+
+    getHighestUnlockedIndex() {
+      let highest = 0;
+      for (let i = 0; i < NumberPath.LEVELS.length; i += 1) {
+        if (this.isLevelUnlocked(i)) highest = i;
+      }
+      return highest;
+    }
+
+    _bindButtons() {
+      this.els.btnIntroPlay.addEventListener("click", () => {
+        const targetIdx = this.getHighestUnlockedIndex();
+        this.hideIntro();
+        this.hideMainMenu();
+        this.callbacks.onSelectLevel(targetIdx);
+        if (this.callbacks.onPlayFromIntro) this.callbacks.onPlayFromIntro();
+      });
+      this.els.btnIntroLevels.addEventListener("click", () => this.openMainMenu());
+      this.els.btnIntroHowTo.addEventListener("click", () => this.openHowToModal());
+      this.els.btnIntroSound.addEventListener("click", () => this.callbacks.onToggleMute());
+      this.els.btnHome.addEventListener("click", () => this.showIntro());
+
+      this.els.btnMenuContinue.addEventListener("click", () => {
+        const targetIdx = this.getHighestUnlockedIndex();
+        this.hideMainMenu();
+        this.hideIntro();
+        this.callbacks.onSelectLevel(targetIdx);
+        if (this.callbacks.onPlayFromIntro) this.callbacks.onPlayFromIntro();
+      });
+      if (this.els.btnMenuFinalChallenge) {
+        this.els.btnMenuFinalChallenge.addEventListener("click", () => {
+          this.hideMainMenu();
+          this.hideIntro();
+          if (this.callbacks.onPlayFinalChallenge) {
+            this.callbacks.onPlayFinalChallenge();
+          }
+        });
+      }
+      this.els.btnGateChoices.forEach((btn) => {
+        if (!btn) return;
+        btn.addEventListener("click", () => {
+          if (this.callbacks.onMasterGateChoice) {
+            this.callbacks.onMasterGateChoice(Number(btn.dataset.value));
+          }
+        });
+      });
+      this.els.btnMenuHowTo.addEventListener("click", () => this.openHowToModal());
+      this.els.btnMenuSound.addEventListener("click", () => this.callbacks.onToggleMute());
+      this.els.btnMenuIntro.addEventListener("click", () => {
+        this.hideMainMenu();
+        this.showIntro();
+      });
+
+      this.els.btnPrevLevel.addEventListener("click", () => this.callbacks.onPrevLevel());
+      this.els.btnNextLevel.addEventListener("click", () => this.callbacks.onNextLevel());
+      this.els.btnUndo.addEventListener("click", () => this.callbacks.onUndo());
+      this.els.btnRestart.addEventListener("click", () => this.callbacks.onRestart());
+      if (this.els.btnPause) {
+        this.els.btnPause.addEventListener("click", () => {
+          if (this.callbacks.onTogglePause) this.callbacks.onTogglePause();
+        });
+      }
+      if (this.els.btnHint) {
+        this.els.btnHint.addEventListener("click", () => {
+          if (this.callbacks.onHint) this.callbacks.onHint();
+        });
+      }
+      if (this.els.btnPauseResume) {
+        this.els.btnPauseResume.addEventListener("click", () => {
+          if (this.callbacks.onTogglePause) this.callbacks.onTogglePause();
+        });
+      }
+      if (this.els.btnPauseSound) {
+        this.els.btnPauseSound.addEventListener("click", () => this.callbacks.onToggleMute());
+      }
+      if (this.els.btnPauseRestart) {
+        this.els.btnPauseRestart.addEventListener("click", () => this.callbacks.onRestart());
+      }
+      if (this.els.btnPauseMenu) {
+        this.els.btnPauseMenu.addEventListener("click", () => this.openMainMenu());
+      }
+      this.els.btnMute.addEventListener("click", () => this.callbacks.onToggleMute());
+
+      document.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+        if (!btn || btn.disabled || btn.classList.contains("gate-choice-btn")) return;
+        if (this.callbacks.onButtonClick) this.callbacks.onButtonClick();
+      });
+
+      this.els.btnVictoryReplay.addEventListener("click", () => this.callbacks.onRestart());
+      this.els.btnVictoryMenu.addEventListener("click", () => this.openMainMenu());
+      this.els.btnVictoryNext.addEventListener("click", () => this.callbacks.onNextLevel());
+
+      this.els.btnDefeatUndo.addEventListener("click", () => this.callbacks.onUndo());
+      if (this.els.btnDefeatMenu) {
+        this.els.btnDefeatMenu.addEventListener("click", () => this.openMainMenu());
+      }
+      this.els.btnDefeatRestart.addEventListener("click", () => this.callbacks.onRestart());
+      this.els.btnRuleContinue.addEventListener("click", () => this.hideRuleChange());
+      this.els.overlayRuleChange.addEventListener("click", (e) => {
+        if (e.target === this.els.overlayRuleChange) this.hideRuleChange();
+      });
+
+      this.els.btnLevels.addEventListener("click", () => this.openMainMenu());
