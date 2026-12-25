@@ -1407,3 +1407,285 @@
         const progress = 1 - this.ruleWave.life / this.ruleWave.maxLife;
         const wCenter = metrics.cellCenter(this.ruleWave.r, this.ruleWave.c);
         const radius = progress * this.logicalSize * 0.85;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.75);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(wCenter.x, wCenter.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(wCenter.x, wCenter.y, radius * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Render Success Celebration Wave
+      if (this.successWave) {
+        const progress = 1 - this.successWave.life / this.successWave.maxLife;
+        const sCenter = metrics.cellCenter(this.successWave.r, this.successWave.c);
+        const radius = progress * this.logicalSize * 0.95;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.88);
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(sCenter.x, sCenter.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sCenter.x, sCenter.y, radius * 0.65, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Render Number Master Gate Opening Doors + Light Beam Animation
+      if (this.masterGateOpening) {
+        const progress = 1 - this.masterGateOpening.life / this.masterGateOpening.maxLife;
+        const gPos = metrics.cellTopLeft(this.masterGateOpening.r, this.masterGateOpening.c);
+        const gCenter = metrics.cellCenter(this.masterGateOpening.r, this.masterGateOpening.c);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const halfW = cellSize * 0.48;
+        const slideOffset = eased * halfW * 1.15;
+        const doorW = Math.max(2, halfW * (1 - eased * 0.85));
+
+        ctx.save();
+        // Vertical golden light shaft from unlocked gate
+        const beamGrad = ctx.createRadialGradient(
+          gCenter.x,
+          gCenter.y,
+          4,
+          gCenter.x,
+          gCenter.y,
+          cellSize * (0.7 + eased * 1.3)
+        );
+        beamGrad.addColorStop(0, "rgba(254, 240, 138, 0.85)");
+        beamGrad.addColorStop(0.5, "rgba(52, 211, 153, 0.4)");
+        beamGrad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.arc(gCenter.x, gCenter.y, cellSize * (0.7 + eased * 1.3), 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sliding left & right golden armored gate doors
+        ctx.fillStyle = "rgba(109, 40, 217, 0.92)";
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2;
+        drawRoundedRect(ctx, gPos.x + 2 - slideOffset, gPos.y + 4, doorW, cellSize - 10, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        drawRoundedRect(
+          ctx,
+          gPos.x + cellSize - 2 - doorW + slideOffset,
+          gPos.y + 4,
+          doorW,
+          cellSize - 10,
+          5
+        );
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Render Final Victory Multi-Ring Radiance
+      if (this.finalSuccess) {
+        const progress = 1 - this.finalSuccess.life / this.finalSuccess.maxLife;
+        const fCenter = metrics.cellCenter(this.finalSuccess.r, this.finalSuccess.c);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.8);
+        [0.45, 0.78, 1.12].forEach((mult, idx) => {
+          ctx.strokeStyle = ["#fde047", "#34d399", "#38bdf8"][idx];
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(fCenter.x, fCenter.y, progress * this.logicalSize * mult, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
+
+      // Render Tutorial Arrow Guiding Beginner to Next Valid Tile
+      if (level.isTutorial && status === "playing") {
+        const tutTarget = this._getTutorialNextTarget(level, player, ctxInfo);
+        if (tutTarget) {
+          this._drawTutorialArrow(ctx, metrics, player, tutTarget, timeSec);
+        }
+      }
+
+      // Render Hazard Warning Alert Animation (life penalty feedback)
+      this.dangerWarnings.forEach((warn) => {
+        const progress = 1 - warn.life / warn.maxLife;
+        const wCenter = metrics.cellCenter(warn.r, warn.c);
+        const wPos = metrics.cellTopLeft(warn.r, warn.c);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - progress);
+        drawRoundedRect(ctx, wPos.x - 2, wPos.y - 2, cellSize + 4, cellSize, tileRadius + 2);
+        ctx.fillStyle = "rgba(225, 29, 72, 0.42)";
+        ctx.fill();
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(wCenter.x, wCenter.y, (0.35 + progress * 0.75) * cellSize, 0, Math.PI * 2);
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Render Invalid Flash Feedback
+      this.invalidFlashes.forEach((flash) => {
+        const alpha = Math.max(0, flash.life / flash.maxLife);
+        const fPos = metrics.cellTopLeft(flash.r, flash.c);
+        const fCenter = metrics.cellCenter(flash.r, flash.c);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        drawRoundedRect(ctx, fPos.x, fPos.y, cellSize, cellSize - 4, tileRadius);
+        ctx.fillStyle = "rgba(251, 113, 133, 0.35)";
+        ctx.fill();
+        ctx.strokeStyle = "#fb7185";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffe4e6";
+        ctx.font = "900 " + Math.floor(cellSize * 0.38) + "px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✕", fCenter.x, fCenter.y - 1);
+        ctx.restore();
+      });
+
+      // Render Player Trail & Runner
+      player.render(ctx, metrics, timeSec, status);
+
+      // Render Particles
+      this.particles.forEach((p) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Render Floating Texts
+      this.floatingTexts.forEach((ft) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.fillStyle = ft.color;
+        ctx.font = "800 15px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    _drawInvalidOverlay(ctx, pos, cellSize, tileRadius, center) {
+      ctx.save();
+      drawRoundedRect(ctx, pos.x + 1, pos.y + 1, cellSize - 2, cellSize - 5, tileRadius);
+      ctx.fillStyle = "rgba(251, 113, 133, 0.22)";
+      ctx.fill();
+      ctx.strokeStyle = "#fb7185";
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#fecdd3";
+      ctx.font = "900 " + Math.floor(cellSize * 0.3) + "px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("✕", center.x, center.y - 1);
+      ctx.restore();
+    }
+
+    _getTutorialNextTarget(level, player, ctxInfo) {
+      const path = level.tutorialPath || [];
+      for (let i = 0; i < path.length - 1; i += 1) {
+        if (path[i][0] === player.r && path[i][1] === player.c) {
+          const nr = path[i + 1][0];
+          const nc = path[i + 1][1];
+          if (this._evaluateCellMove(nr, nc, ctxInfo).valid) {
+            return { r: nr, c: nc };
+          }
+        }
+      }
+
+      // Fallback: pick adjacent valid uncollected tile closest to EXIT
+      const dirs = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+      let best = null;
+      let bestDist = Infinity;
+      dirs.forEach(([dr, dc]) => {
+        const nr = player.r + dr;
+        const nc = player.c + dc;
+        if (nr < 0 || nr >= level.rows || nc < 0 || nc >= level.cols) return;
+        if (!this._evaluateCellMove(nr, nc, ctxInfo).valid) return;
+        const isExit = nr === level.goal.r && nc === level.goal.c;
+        const collected = NumberPath.Rules.isCollected(ctxInfo.ruleState, nr, nc);
+        if (collected && !isExit) return;
+        const dist = Math.abs(nr - level.goal.r) + Math.abs(nc - level.goal.c);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = { r: nr, c: nc };
+        }
+      });
+      return best;
+    }
+
+    _drawTutorialArrow(ctx, metrics, player, target, timeSec) {
+      const from = metrics.cellCenter(player.r, player.c);
+      const to = metrics.cellCenter(target.r, target.c);
+      const tPos = metrics.cellTopLeft(target.r, target.c);
+      const { cellSize } = metrics;
+      const tileRadius = Math.max(8, Math.floor(cellSize * 0.18));
+
+      // Gentle golden pulse around recommended next tile
+      const pulse = 0.55 + 0.45 * Math.sin(timeSec * 6);
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      drawRoundedRect(ctx, tPos.x - 2, tPos.y - 2, cellSize + 4, cellSize - 2, tileRadius + 2);
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+
+      // Animated bouncing arrow pointing toward target
+      const dx = to.x - from.x;
+      const dy = to.y - from.y;
+      const angle = Math.atan2(dy, dx);
+      const bob = Math.sin(timeSec * 7) * (cellSize * 0.06);
+      const midX = (from.x + to.x) / 2 + Math.cos(angle) * bob;
+      const midY = (from.y + to.y) / 2 + Math.sin(angle) * bob;
+
+      ctx.save();
+      ctx.translate(midX, midY);
+      ctx.rotate(angle);
+
+      const size = Math.max(9, cellSize * 0.16);
+      ctx.fillStyle = "#fde047";
+      ctx.strokeStyle = "#090e1a";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(size, 0);
+      ctx.lineTo(-size * 0.65, -size * 0.72);
+      ctx.lineTo(-size * 0.35, 0);
+      ctx.lineTo(-size * 0.65, size * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  NumberPath.Board = Board;
+})(window);
