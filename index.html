@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090e1a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Number Path — Logic Grid Puzzle</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Game Introduction Screen -->
+  <section id="intro-screen" class="intro-screen" aria-label="Game Introduction">
+    <canvas id="intro-bg-canvas" class="intro-bg-canvas" aria-hidden="true"></canvas>
+    <div class="intro-vignette" aria-hidden="true"></div>
+
+    <div class="intro-card">
+      <div class="intro-logo-wrap">
+        <span class="intro-spark spark-a" aria-hidden="true">✦</span>
+        <span class="intro-spark spark-b" aria-hidden="true">✦</span>
+        <img src="assets/logo.svg" alt="Number Path Logo" class="intro-logo" />
+      </div>
+
+      <h1 class="intro-title">NUMBER PATH</h1>
+      <p class="intro-subtitle">Think Smart. Follow the Numbers. Reach the Exit.</p>
+
+      <div class="intro-tile-strip" aria-hidden="true">
+        <span class="mini-tile tile-cyan">1</span>
+        <span class="mini-arrow">➜</span>
+        <span class="mini-tile tile-violet">2</span>
+        <span class="mini-arrow">➜</span>
+        <span class="mini-tile tile-amber">3</span>
+        <span class="mini-arrow">➜</span>
+        <span class="mini-tile tile-emerald">EXIT</span>
+      </div>
+
+      <div class="intro-actions">
+        <button id="btn-intro-play" class="intro-btn intro-btn-play" type="button">
+          <span class="btn-icon">▶</span>
+          <span>Play Game</span>
+        </button>
+
+        <div class="intro-actions-row">
+          <button id="btn-intro-levels" class="intro-btn intro-btn-levels" type="button">
+            <span>▦ Level Selection</span>
+          </button>
+          <button id="btn-intro-howto" class="intro-btn intro-btn-howto" type="button">
+            <span>? How to Play</span>
+          </button>
+        </div>
+
+        <button id="btn-intro-sound" class="intro-btn intro-btn-sound" type="button" aria-pressed="false">
+          <span id="intro-sound-icon">🔊</span>
+          <span id="intro-sound-label">Sound: ON</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Complete Main Menu Screen -->
+  <section id="main-menu-screen" class="main-menu-screen hidden" aria-label="Main Menu">
+    <div class="menu-shell">
+      <header class="menu-header">
+        <div class="menu-brand">
+          <img src="assets/logo.svg" alt="Number Path Logo" class="menu-logo" />
+          <div>
+            <h2>NUMBER PATH</h2>
+            <span class="menu-subtitle">Main Menu &amp; Level Select</span>
+          </div>
+        </div>
+
+        <div class="menu-header-actions">
+          <button id="btn-menu-continue" class="intro-btn intro-btn-play menu-cta-btn" type="button">
+            <span>▶</span>
+            <span id="menu-continue-label">Play Level 1</span>
+          </button>
+          <button id="btn-menu-final-challenge" class="intro-btn menu-final-btn" type="button">
+            <span>👑 Final Challenge</span>
+          </button>
+          <button id="btn-menu-howto" class="pill-btn" type="button">How to Play</button>
+          <button id="btn-menu-sound" class="pill-btn" type="button">🔊 Sound: ON</button>
+          <button id="btn-menu-intro" class="pill-btn" type="button">← Intro</button>
+        </div>
+      </header>
+
+      <!-- Player Progress & Best Score Display -->
+      <section class="menu-progress-panel" aria-label="Player Progress">
+        <div class="progress-top-row">
+          <div>
+            <span class="card-label">PLAYER PROGRESS</span>
+            <h3 class="progress-heading">Campaign Mastery</h3>
+          </div>
+          <div class="progress-right-meta">
+            <span id="menu-progress-percent" class="progress-percent">0%</span>
+            <button id="btn-reset-progress" class="btn-danger-ghost" type="button">Reset Progress</button>
+          </div>
+        </div>
+
+        <div class="menu-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="menu-progress-bar">
+          <div id="menu-progress-fill" class="menu-progress-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="menu-stats-row">
+          <div class="menu-stat-pill">
+            <span class="menu-stat-label">Levels Completed</span>
+            <span id="menu-completed-count" class="menu-stat-value">0 / 5</span>
+          </div>
+          <div class="menu-stat-pill">
+            <span class="menu-stat-label">Best Total Score</span>
+            <span id="menu-best-score" class="menu-stat-value score-highlight">0 pts</span>
+          </div>
+          <div class="menu-stat-pill">
+            <span class="menu-stat-label">Stars Earned</span>
+            <span id="menu-stars-count" class="menu-stat-value stars-highlight">★ 0 / 15</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Five Level Cards Grid -->
+      <section class="menu-levels-section" aria-label="Levels">
+        <div class="menu-section-head">
+          <h3>Select a Level</h3>
+          <span class="menu-unlock-note">Complete each level to unlock the next</span>
+        </div>
+        <div id="menu-levels-grid" class="menu-levels-grid"></div>
+      </section>
+
+      <div id="menu-toast" class="menu-toast hidden" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div class="app-shell">
+    <!-- Top Section: Navigation & Key Telemetry (Level, Score, Timer, Lives) -->
+    <header class="top-bar top-hud">
+      <div class="top-bar-row">
+        <div class="brand">
+          <img src="assets/logo.svg" alt="Number Path Logo" class="brand-logo" />
+          <div class="brand-text">
+            <h1>Number Path</h1>
+            <span class="brand-subtitle">Logic Grid Puzzle</span>
+          </div>
+        </div>
+
+        <div class="level-banner">
+          <button id="btn-prev-level" class="icon-btn" title="Previous Level" aria-label="Previous Level">&#9664;</button>
+          <div class="level-title-group">
+            <span id="hud-level-badge" class="level-badge">LEVEL 1 / 5</span>
+            <span id="hud-level-name" class="level-name">First Steps</span>
