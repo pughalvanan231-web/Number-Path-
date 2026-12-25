@@ -482,3 +482,245 @@
         this.board.spawnBurst(nr, nc, "#fbbf24", 12);
         this.ui.showToast("Laser Gate toggled!", "success");
       }
+
+      // Check Victory — engage NUMBER MASTER GATE if sealed, else celebrate & win
+      if (isGoal) {
+        if (this.masterGateState && !this.masterGateState.unlocked) {
+          this.masterGateState.active = true;
+          this.audio.playRuleShift();
+          this._syncHUD();
+          this.ui.showMasterGate(
+            this.masterGateState,
+            "Complete all 3 mathematical seals to unlock EXIT!",
+            false
+          );
+          return;
+        }
+        this._completeLevelVictory(nr, nc);
+        return;
+      }
+
+      if (!collectedNow && !hazardOutcome.switchToggled && !specialActivated) {
+        this.audio.playStep();
+      }
+
+      // Trigger hazard warning sound if standing near an armed/warning hazard tile
+      if (NumberPath.Hazards.getWarningIndicators) {
+        const warns = NumberPath.Hazards.getWarningIndicators(this.hazardState, this.player.moves);
+        const nearWarn = warns.some(
+          (w) => Math.abs(w.r - nr) + Math.abs(w.c - nc) <= 1
+        );
+        if (nearWarn) {
+          this.audio.playHazardWarning();
+        }
+      }
+
+      // Trigger Exit Opening effect when all checkpoints are completed
+      if (NumberPath.Rules.getCheckpointProgress) {
+        const cpNow = NumberPath.Rules.getCheckpointProgress(this.ruleState, lvl);
+        if ((ruleChangeInfo || (specialActivated && specialActivated.isCheckpoint)) && cpNow.total > 0 && cpNow.completed >= cpNow.total) {
+          this.board.triggerExitUnlock(lvl.goal.r, lvl.goal.c);
+        }
+      }
+
+      // Synchronously update HUD & displayed rule instruction first
+      this._syncHUD();
+
+      // Special Tile Effect Feedback & Continuous Gameplay
+      if (specialActivated) {
+        if (specialActivated.ruleChanged) {
+          this.audio.playRuleShift();
+          const newlyValid = NumberPath.Rules.getNewlyValidTiles(this.ruleState, lvl);
+          this.board.triggerRuleChange(toPos, newlyValid);
+          this.ui.pulseRuleBanner();
+          if (lvl.explainOnRuleChange) {
+            this.ui.showRuleChange({
+              stageNumber: specialActivated.stageNumber,
+              totalStages: specialActivated.totalStages,
+              newRule: specialActivated.newRule,
+              challenge: NumberPath.Rules.getActiveChallenge(this.ruleState)
+            });
+          }
+        } else {
+          this.audio.playCollect(4);
+        }
+        this.ui.showToast(specialActivated.effectText, "success");
+      } else if (ruleChangeInfo) {
+        // Checkpoint count rule-change animation + comprehension overlay
+        this.audio.playRuleShift();
+        const newlyValid = NumberPath.Rules.getNewlyValidTiles(this.ruleState, lvl);
+        this.board.triggerRuleChange(toPos, newlyValid);
+        this.ui.showRuleChange({
+          stageNumber: ruleChangeInfo.stageNumber,
+          totalStages: ruleChangeInfo.totalStages,
+          newRule: ruleChangeInfo.newRule,
+          challenge: NumberPath.Rules.getActiveChallenge(this.ruleState)
+        });
+      }
+    }
+
+    handleMasterGateChoice(choiceValue) {
+      if (!this.masterGateState || this.masterGateState.unlocked || this.status !== "playing") {
+        return;
+      }
+      const res = NumberPath.Rules.evaluateMasterGateAnswer(
+        this.masterGateState,
+        this.ruleState,
+        choiceValue
+      );
+
+      if (!res.ok) {
+        this.audio.playInvalid();
+        this.board.triggerErrorShake();
+        this._syncHUD();
+        this.ui.updateMasterGate(
+          this.masterGateState,
+          res.reason + " (−" + res.penalty + " pts)",
+          true
+        );
+        return;
+      }
+
+      if (!res.allUnlocked) {
+        this.audio.playMasterGateSeal(res.stageNumber);
+        this.board.spawnBurst(this.level.goal.r, this.level.goal.c, "#34d399", 14);
+        this._syncHUD();
+        this.ui.updateMasterGate(
+          this.masterGateState,
+          "✓ Seal " + res.stageNumber + " unlocked! (+" + res.pointsAwarded + " pts)",
+          false
+        );
+        return;
+      }
+
+      // All 3 stages solved — unlock NUMBER MASTER GATE with gate-opening & final success effects!
+      const goal = this.level.goal;
+      this.status = "victory";
+      this.ui.hideMasterGate();
+      this.audio.playMasterGateOpen();
+      this.board.triggerMasterGateOpening(goal.r, goal.c);
+      const { stars, score, breakdown } = this.ui.recordWin(
+        this.level,
+        this.player.moves,
+        this.ruleState
+      );
+      this._syncHUD();
+
+      this.victoryTimer = setTimeout(() => {
+        this.board.triggerFinalSuccessCelebration(goal.r, goal.c);
+        this.audio.playWin();
+        this.victoryTimer = setTimeout(() => {
+          this.victoryTimer = null;
+          this.ui.showVictory({
+            stars,
+            score,
+            breakdown,
+            moves: this.player.moves,
+            par: this.level.par,
+            hasNext: this.currentLevelIndex < this.levels.length - 1,
+            isTutorial: Boolean(this.level.isTutorial),
+            customTitle: "NUMBER MASTER VICTORY!",
+            customSubtitle:
+              "NUMBER MASTER GATE unlocked! All 3 seals broken in " +
+              this.player.moves +
+              " moves · Final Score: " +
+              score.toLocaleString() +
+              " pts"
+          });
+        }, 620);
+      }, 540);
+    }
+
+    _completeLevelVictory(nr, nc) {
+      const lvl = this.level;
+      this.status = "victory";
+      this.audio.playWin();
+      this.board.triggerSuccessCelebration(nr, nc);
+      const { stars, score, breakdown } = this.ui.recordWin(lvl, this.player.moves, this.ruleState);
+      this._syncHUD();
+      this.victoryTimer = setTimeout(() => {
+        this.victoryTimer = null;
+        this.ui.showVictory({
+          stars,
+          score,
+          breakdown,
+          moves: this.player.moves,
+          par: lvl.par,
+          hasNext: this.currentLevelIndex < this.levels.length - 1,
+          isTutorial: Boolean(lvl.isTutorial)
+        });
+      }, 520);
+    }
+
+    _syncHUD() {
+      this.ui.updateHUD({
+        levelIndex: this.currentLevelIndex,
+        totalLevels: this.levels.length,
+        level: this.level,
+        moves: this.player.moves,
+        playerPos: { r: this.player.r, c: this.player.c },
+        ruleState: this.ruleState,
+        canUndo: this.history.length > 0
+      });
+    }
+
+    _startLoop() {
+      let lastTime = performance.now();
+      const tick = (now) => {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        if (
+          this.status === "playing" &&
+          this.timeRemaining !== null &&
+          !this.ui.isModalOpen() &&
+          !this.ui.isIntroVisible() &&
+          !this.ui.isMainMenuVisible() &&
+          !this.ui.isRuleChangeOpen() &&
+          !this.ui.isMasterGateOpen() &&
+          !this.ui.isPauseOpen()
+        ) {
+          this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+          const curSec = Math.ceil(this.timeRemaining);
+          if (curSec !== this._lastTimerSecond) {
+            this._lastTimerSecond = curSec;
+            this.ui.updateTimer(this.timeRemaining);
+          }
+          if (this.timeRemaining <= 0) {
+            this.status = "defeat";
+            this.audio.playGameOver();
+            this.board.triggerErrorShake();
+            this._syncHUD();
+            this.ui.showDefeat({
+              title: "GAME OVER",
+              reason: "Time's up! The countdown timer expired before reaching EXIT.",
+              finalScore: this.ruleState.score,
+              canUndo: false,
+              hideUndo: true
+            });
+          }
+        }
+
+        this.player.update(dt);
+        this.board.update(dt);
+        this.board.render({
+          level: this.level,
+          player: this.player,
+          ruleState: this.ruleState,
+          hazardState: this.hazardState,
+          masterGateState: this.masterGateState,
+          timeSec: now / 1000,
+          status: this.status
+        });
+
+        global.requestAnimationFrame(tick);
+      };
+
+      global.requestAnimationFrame(tick);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    NumberPath.game = new NumberPathGame();
+  });
+})(window);
