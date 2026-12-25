@@ -561,3 +561,285 @@
                 bottom: "#059669",
                 lip: "#065f46",
                 border: "#a7f3d0",
+                borderWidth: 2.2
+              });
+            } else {
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#334155",
+                bottom: "#1e293b",
+                lip: "#0f172a",
+                border: "rgba(251, 191, 36, 0.55)",
+                borderWidth: 1.8
+              });
+            }
+          } else if (redTile) {
+            // Static Dangerous Red Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#e11d48",
+              bottom: "#9f1239",
+              lip: "#4c0519",
+              border: "#fda4af",
+              borderWidth: 2.2
+            });
+          } else if (dangerZone && Hazards.isDangerZoneArmed(dangerZone, player.moves)) {
+            // Armed Temporary Danger Zone (Red)
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#be123c",
+              bottom: "#881337",
+              lip: "#4c0519",
+              border: "#fda4af",
+              borderWidth: 2.2
+            });
+          } else if (dangerZone && Hazards.isDangerZoneWarning(dangerZone, player.moves)) {
+            // Warning Phase Temporary Danger Zone (Amber Warning)
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#92400e",
+              bottom: "#78350f",
+              lip: "#451a03",
+              border: "#fbbf24",
+              borderWidth: 2.2
+            });
+          } else if (tempBlock && Hazards.isTempBlocked(tempBlock, player.moves)) {
+            // Temporarily Blocked Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#475569",
+              bottom: "#334155",
+              lip: "#1e293b",
+              border: "#fbbf24",
+              borderWidth: 2
+            });
+          } else if (tempBlock && Hazards.isTempBlockedWarning(tempBlock, player.moves)) {
+            // Temp Blocked Warning Phase
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#713f12",
+              bottom: "#422006",
+              lip: "#1c1917",
+              border: "#fde047",
+              borderWidth: 2
+            });
+          } else if (specialTile) {
+            const stUsed = Rules.isSpecialTileUsed(ruleState, r, c);
+            if (stUsed) {
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#065f46",
+                bottom: "#064e3b",
+                lip: "#022c22",
+                border: "#6ee7b7",
+                borderWidth: 1.8
+              });
+            } else {
+              const palByType = {
+                addition: { top: "#0ea5e9", bottom: "#0284c7", lip: "#075985", border: "#bae6fd", borderWidth: 2.2 },
+                subtraction: { top: "#f97316", bottom: "#c2410c", lip: "#7c2d12", border: "#fed7aa", borderWidth: 2.2 },
+                multiplication: { top: "#9333ea", bottom: "#6b21a8", lip: "#3b0764", border: "#e9d5ff", borderWidth: 2.2 },
+                checkpoint: { top: "#14b8a6", bottom: "#0f766e", lip: "#134e4a", border: "#99f6e4", borderWidth: 2.2 },
+                bonus: { top: "#fbbf24", bottom: "#d97706", lip: "#92400e", border: "#fef08a", borderWidth: 2.2 }
+              };
+              drawBevelTile(
+                ctx,
+                pos.x,
+                pos.y,
+                cellSize,
+                tileRadius,
+                palByType[specialTile.type] || palByType.addition
+              );
+            }
+          } else if (numTile) {
+            const collected = Rules.isCollected(ruleState, r, c);
+            const discoveredInvalid = Rules.isDiscoveredInvalid(ruleState, r, c);
+
+            if (collected) {
+              // COMPLETED / Selected Path Number Tile
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#10b981",
+                bottom: "#047857",
+                lip: "#064e3b",
+                border: "#a7f3d0",
+                borderWidth: 2
+              });
+            } else if (discoveredInvalid) {
+              // INVALID Number Tile (tested and failed rule)
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#7f1d1d",
+                bottom: "#450a0a",
+                lip: "#2a0505",
+                border: "#fb7185",
+                borderWidth: 1.8
+              });
+            } else if (crumble) {
+              // Number on Crumble Glass Special Tile
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#0284c7",
+                bottom: "#0369a1",
+                lip: "#0c4a6e",
+                border: "#bae6fd",
+                borderWidth: 1.8
+              });
+            } else {
+              // Standard Unvisited Number Tile (does not spoil rule answer!)
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#4f46e5",
+                bottom: "#3730a3",
+                lip: "#1e1b4b",
+                border: "#a5b4fc",
+                borderWidth: 1.8
+              });
+            }
+          } else if (spike && Hazards.isSpikeArmed(spike, player.moves)) {
+            // Armed HAZARD Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#be123c",
+              bottom: "#881337",
+              lip: "#4c0519",
+              border: "#fda4af",
+              borderWidth: 2
+            });
+          } else if (sw) {
+            // SPECIAL Switch Tile (Golden Amber)
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#f59e0b",
+              bottom: "#b45309",
+              lip: "#78350f",
+              border: "#fde68a",
+              borderWidth: 1.8
+            });
+          } else if (gate && !gate.open) {
+            // SPECIAL Locked Laser Gate Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#7c2d12",
+              bottom: "#451a03",
+              lip: "#270e02",
+              border: "#fbbf24",
+              borderWidth: 2
+            });
+          } else if (crumble) {
+            // SPECIAL Crumble Glass Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#29466e",
+              bottom: "#1b304d",
+              lip: "#0f1c30",
+              border: "#7dd3fc",
+              borderWidth: 1.6
+            });
+          } else if (safeTile) {
+            // Dedicated Safe Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#0f766e",
+              bottom: "#115e59",
+              lip: "#064e3b",
+              border: "#5eead4",
+              borderWidth: 1.8
+            });
+          } else if (isStart) {
+            // START Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#1d4ed8",
+              bottom: "#1e3a8a",
+              lip: "#172554",
+              border: "#93c5fd",
+              borderWidth: 1.8
+            });
+          } else if (isVisited) {
+            // Completed / Visited Empty Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#1e3254",
+              bottom: "#15243d",
+              lip: "#0c1526",
+              border: "rgba(52, 211, 153, 0.35)",
+              borderWidth: 1.4
+            });
+          } else {
+            // Empty Standard Floor Tile
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#1c2845",
+              bottom: "#141d35",
+              lip: "#0c1222",
+              border: "rgba(148, 163, 184, 0.22)",
+              borderWidth: 1.3
+            });
+          }
+
+          ctx.restore();
+
+          // ------------------------------------------------------------------
+          // 2. Tile Symbols, Labels & Special Mechanics
+          // ------------------------------------------------------------------
+          if (isWall || (crumble && crumble.broken)) {
+            if (isHovered && isInvalidNeighbor) {
+              this._drawInvalidOverlay(ctx, pos, cellSize, tileRadius, center);
+            }
+            continue;
+          }
+
+          // Static Dangerous Red Tile Emblem
+          if (redTile) {
+            ctx.save();
+            ctx.fillStyle = "#ffe4e6";
+            ctx.font = "900 " + Math.floor(cellSize * 0.36) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("☠", center.x, center.y - 1);
+            ctx.restore();
+          }
+
+          // Temporary Danger Zone Indicators (Armed / Warning / Countdown)
+          if (dangerZone) {
+            const dzArmed = Hazards.isDangerZoneArmed(dangerZone, player.moves);
+            const dzWarn = Hazards.isDangerZoneWarning(dangerZone, player.moves);
+            const dzUntil = Hazards.turnsUntilDangerZoneArmed(dangerZone, player.moves);
+            ctx.save();
+            if (dzArmed) {
+              ctx.strokeStyle = "rgba(254, 205, 211, 0.7)";
+              ctx.lineWidth = 2;
+              drawRoundedRect(ctx, pos.x + 5, pos.y + 5, cellSize - 10, cellSize - 14, Math.max(4, tileRadius - 3));
+              ctx.stroke();
+
+              ctx.fillStyle = "#ffe4e6";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.19)) + "px sans-serif";
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("⚠", pos.x + 6, pos.y + 4);
+            } else if (dzWarn) {
+              const wPulse = 0.6 + 0.4 * Math.sin(timeSec * 10);
+              ctx.globalAlpha = wPulse;
+              ctx.fillStyle = "#fde047";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.22)) + "px sans-serif";
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("⚠", pos.x + 6, pos.y + 4);
+              ctx.textAlign = "right";
+              ctx.textBaseline = "bottom";
+              ctx.fillText("1", pos.x + cellSize - 6, pos.y + cellSize - 7);
+            } else {
+              ctx.fillStyle = "rgba(251, 191, 36, 0.72)";
+              ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.17)) + "px sans-serif";
+              ctx.textAlign = "right";
+              ctx.textBaseline = "bottom";
+              ctx.fillText(String(dzUntil), pos.x + cellSize - 6, pos.y + cellSize - 7);
+            }
+            ctx.restore();
+          }
+
+          // Temporary Blocked Tile Label
+          if (tempBlock) {
+            const tbBlocked = Hazards.isTempBlocked(tempBlock, player.moves);
+            const tbWarn = Hazards.isTempBlockedWarning(tempBlock, player.moves);
+            ctx.save();
+            if (tbBlocked) {
+              ctx.fillStyle = "#fde68a";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.22)) + "px sans-serif";
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("⛔", pos.x + 5, pos.y + 4);
+            } else if (tbWarn) {
+              ctx.fillStyle = "#fde047";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillText("⏳", pos.x + 5, pos.y + 4);
+            }
+            ctx.restore();
+          }
+
+          // Unique Visual Design for Each of the 5 Special Tiles
+          if (specialTile) {
