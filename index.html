@@ -147,3 +147,152 @@
           <div class="level-title-group">
             <span id="hud-level-badge" class="level-badge">LEVEL 1 / 5</span>
             <span id="hud-level-name" class="level-name">First Steps</span>
+          </div>
+          <button id="btn-next-level" class="icon-btn" title="Next Level" aria-label="Next Level">&#9654;</button>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-home" class="pill-btn" type="button">Intro</button>
+          <button id="btn-levels" class="pill-btn" type="button">Main Menu</button>
+          <button id="btn-how-to" class="pill-btn" type="button">How to Play</button>
+          <button id="btn-mute" class="pill-btn sound-toggle-pill" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊 Sound: ON</button>
+        </div>
+      </div>
+
+      <div class="top-metrics-bar" role="status" aria-label="Player Telemetry">
+        <div class="top-metric-pill">
+          <span class="stat-label">Score</span>
+          <span id="stat-score" class="stat-value">0</span>
+        </div>
+        <div class="top-metric-pill">
+          <span class="stat-label">Timer</span>
+          <span id="stat-time" class="stat-value">∞</span>
+        </div>
+        <div class="top-metric-pill">
+          <span class="stat-label">Lives</span>
+          <span id="stat-lives" class="stat-value stat-lives">♥♥♥</span>
+        </div>
+        <div class="top-metric-pill">
+          <span class="stat-label">Checkpoints</span>
+          <span id="stat-checkpoints" class="stat-value">0 / 2</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="game-layout">
+      <!-- Canvas Arena -->
+      <section class="canvas-stage" aria-label="Game Board">
+        <!-- Prominent Active Rule Banner Above Board -->
+        <div id="board-rule-banner" class="board-rule-banner" role="region" aria-label="Active Rule">
+          <div class="board-rule-main">
+            <span id="board-rule-stage" class="board-rule-kicker">STAGE 1 / 2</span>
+            <strong id="board-rule-title" class="board-rule-title">EVEN NUMBERS</strong>
+            <span id="board-rule-cue" class="board-rule-cue">Walk only on 2, 4, 6, 8, 10...</span>
+          </div>
+          <div class="board-rule-meta">
+            <span id="board-rule-next" class="board-rule-next">Shift in 3 tiles</span>
+            <span id="board-rule-penalty" class="board-rule-penalty">−50 pts</span>
+          </div>
+        </div>
+
+        <!-- Beginner Tutorial Coach Banner (shown on Tutorial Level 1) -->
+        <div id="tutorial-coach" class="tutorial-coach hidden" role="status" aria-live="polite">
+          <div class="tutorial-coach-top">
+            <span class="tutorial-badge">TUTORIAL · EASY</span>
+            <span class="tutorial-time-pill">⏱ Unlimited Time</span>
+          </div>
+          <p id="tutorial-step-text" class="tutorial-step-text">
+            How to Move: Use Arrow Keys / WASD, swipe, or tap the glowing arrow tile.
+          </p>
+          <p id="tutorial-rule-explain" class="tutorial-rule-explain">
+            Even numbers divide evenly by 2 and end in 0, 2, 4, 6, or 8.
+          </p>
+        </div>
+
+        <div class="canvas-frame">
+          <canvas id="game-canvas" width="600" height="600"></canvas>
+
+          <!-- Transient Feedback Toast -->
+          <div id="game-toast" class="game-toast hidden" role="status" aria-live="polite"></div>
+
+          <!-- Victory / Level Completion Overlay -->
+          <div id="overlay-victory" class="stage-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+            <div class="overlay-card victory-card">
+              <div id="victory-stars" class="stars-row" aria-label="Star rating">★★★</div>
+              <h2 id="victory-title">Path Complete!</h2>
+              <p id="victory-subtitle" class="overlay-subtitle">Solved in 8 moves (Par 8)</p>
+              <div id="victory-breakdown" class="victory-breakdown"></div>
+              <div class="overlay-actions">
+                <button id="btn-victory-replay" class="btn-secondary" type="button">Replay</button>
+                <button id="btn-victory-menu" class="btn-secondary" type="button">Main Menu</button>
+                <button id="btn-victory-next" class="btn-primary" type="button">Next Level →</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Defeat / Game Over Overlay -->
+          <div id="overlay-defeat" class="stage-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="defeat-title">
+            <div class="overlay-card defeat-card">
+              <div class="defeat-icon">⚠</div>
+              <h2 id="defeat-title">GAME OVER</h2>
+              <p id="defeat-reason" class="overlay-subtitle">Out of lives.</p>
+              <p id="defeat-score" class="defeat-score-pill">Final Score: 0 pts</p>
+              <div class="overlay-actions">
+                <button id="btn-defeat-undo" class="btn-secondary" type="button">Undo Last Move</button>
+                <button id="btn-defeat-menu" class="btn-secondary" type="button">Main Menu</button>
+                <button id="btn-defeat-restart" class="btn-primary" type="button">Retry</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Checkpoint Rule-Change Overlay (gives player time to understand new rule) -->
+          <div id="overlay-rule-change" class="rule-change-overlay hidden" role="status" aria-live="assertive">
+            <div class="rule-change-card">
+              <span id="rule-change-kicker" class="rule-change-kicker">⚡ CHECKPOINT · STAGE 2 / 3</span>
+              <h3 id="rule-change-title" class="rule-change-title">ODD NUMBERS</h3>
+              <p id="rule-change-desc" class="rule-change-desc">Walk only on 1, 3, 5, 7, 9...</p>
+              <button id="btn-rule-continue" class="rule-change-btn" type="button">
+                Got it! (Newly valid tiles highlighted)
+              </button>
+            </div>
+          </div>
+
+          <!-- Pause Overlay -->
+          <div id="overlay-pause" class="stage-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+            <div class="overlay-card pause-card">
+              <div class="pause-icon">⏸</div>
+              <h2 id="pause-title">GAME PAUSED</h2>
+              <p id="pause-subtitle" class="overlay-subtitle">Timer &amp; movement paused. Take your time!</p>
+              <div class="overlay-actions overlay-actions-wrap">
+                <button id="btn-pause-resume" class="btn-primary" type="button">▶ Resume</button>
+                <button id="btn-pause-sound" class="btn-secondary" type="button">🔊 Sound: ON</button>
+                <button id="btn-pause-restart" class="btn-secondary" type="button">↻ Restart</button>
+                <button id="btn-pause-menu" class="btn-secondary" type="button">Main Menu</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- NUMBER MASTER GATE — 3-Stage Final Challenge Overlay -->
+          <div id="overlay-master-gate" class="stage-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="master-gate-title">
+            <div class="overlay-card master-gate-card">
+              <span class="master-gate-kicker">👑 FINAL CHALLENGE · UNLOCK EXIT</span>
+              <h2 id="master-gate-title">NUMBER MASTER GATE</h2>
+
+              <div id="master-gate-seals" class="master-gate-seals" aria-label="Gate Seals Progress">
+                <div class="gate-seal is-active" data-seal="0">
+                  <span class="gate-seal-icon">🔒</span>
+                  <span class="gate-seal-label">1. Even</span>
+                </div>
+                <div class="gate-seal" data-seal="1">
+                  <span class="gate-seal-icon">🔒</span>
+                  <span class="gate-seal-label">2. Multiply</span>
+                </div>
+                <div class="gate-seal" data-seal="2">
+                  <span class="gate-seal-icon">🔒</span>
+                  <span class="gate-seal-label">3. Prime</span>
+                </div>
+              </div>
+
+              <h3 id="master-gate-stage-title" class="master-gate-stage-title">Stage 1 · Even-Number Seal</h3>
+              <p id="master-gate-prompt" class="master-gate-prompt">Select the EVEN number to unlock Seal 1:</p>
