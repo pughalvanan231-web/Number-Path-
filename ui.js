@@ -529,3 +529,269 @@
       });
 
       this.els.btnLevels.addEventListener("click", () => this.openMainMenu());
+      this.els.btnResetProgress.addEventListener("click", () => {
+        this.progress = {};
+        this._saveProgress();
+        this.callbacks.onProgressReset();
+        this.renderMainMenu();
+        this.showMenuToast("Progress reset. Level 1 unlocked.");
+      });
+
+      this.els.btnHowTo.addEventListener("click", () => this.openHowToModal());
+      this.els.btnCloseHowTo.addEventListener("click", () => this.closeModals());
+
+      this.els.modalHowTo.addEventListener("click", (e) => {
+        if (e.target === this.els.modalHowTo) this.closeModals();
+      });
+    }
+
+    updateMuteButton(isMuted) {
+      this.els.btnMute.textContent = isMuted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
+      this.els.btnMute.title = isMuted ? "Unmute Sound (M)" : "Mute Sound (M)";
+      this.els.btnMute.setAttribute("aria-pressed", String(!isMuted));
+
+      if (this.els.btnPauseSound) {
+        this.els.btnPauseSound.textContent = isMuted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
+      }
+
+      if (this.els.btnIntroSound) {
+        this.els.introSoundIcon.textContent = isMuted ? "🔇" : "🔊";
+        this.els.introSoundLabel.textContent = isMuted ? "Sound: OFF" : "Sound: ON";
+        this.els.btnIntroSound.classList.toggle("sound-on", !isMuted);
+        this.els.btnIntroSound.setAttribute("aria-pressed", String(!isMuted));
+      }
+
+      if (this.els.btnMenuSound) {
+        this.els.btnMenuSound.textContent = isMuted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
+      }
+    }
+
+    isMainMenuVisible() {
+      return Boolean(
+        this.els.mainMenuScreen && !this.els.mainMenuScreen.classList.contains("hidden")
+      );
+    }
+
+    openMainMenu() {
+      if (!this.els.mainMenuScreen) return;
+      this.closeModals();
+      this.hidePause();
+      this.renderMainMenu();
+      this.els.mainMenuScreen.classList.remove("hidden");
+    }
+
+    hideMainMenu() {
+      if (!this.els.mainMenuScreen) return;
+      this.els.mainMenuScreen.classList.add("hidden");
+    }
+
+    showMenuToast(message) {
+      const el = this.els.menuToast;
+      if (!el) return;
+      el.textContent = message;
+      el.classList.remove("hidden");
+      if (this.menuToastTimer) clearTimeout(this.menuToastTimer);
+      this.menuToastTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 2200);
+    }
+
+    isIntroVisible() {
+      return Boolean(
+        this.els.introScreen &&
+          !this.els.introScreen.classList.contains("hidden") &&
+          !this.els.introScreen.classList.contains("intro-leaving")
+      );
+    }
+
+    showIntro() {
+      if (!this.els.introScreen) return;
+      this.closeModals();
+      this.els.introScreen.classList.remove("hidden", "intro-leaving");
+      this.introAnimator.start();
+    }
+
+    hideIntro() {
+      if (!this.els.introScreen || !this.isIntroVisible()) return;
+      this.els.introScreen.classList.add("intro-leaving");
+      setTimeout(() => {
+        this.els.introScreen.classList.add("hidden");
+        this.els.introScreen.classList.remove("intro-leaving");
+        this.introAnimator.stop();
+        if (this.callbacks.onEnterGame) this.callbacks.onEnterGame();
+      }, 240);
+    }
+
+    updateHUD({ levelIndex, totalLevels, level, moves, playerPos, ruleState, canUndo }) {
+      const Rules = NumberPath.Rules;
+      const activeRule = Rules.getActiveRule(ruleState);
+      const meta = Rules.getRuleMeta(activeRule);
+      const stageInfo = Rules.getStageInfo(ruleState);
+      const record = this.getLevelRecord(level.id);
+      const maxMistakes = ruleState.penaltyConfig.maxMistakes;
+
+      this.els.levelBadge.textContent = "LEVEL " + (levelIndex + 1) + " / " + totalLevels;
+      this.els.levelName.textContent = level.name;
+      this.els.btnPrevLevel.disabled = levelIndex === 0;
+      this.els.btnNextLevel.disabled =
+        levelIndex >= totalLevels - 1 || !this.isLevelUnlocked(levelIndex + 1);
+
+      const activeChallenge = Rules.getActiveChallenge(ruleState);
+      if (this.els.boardRuleTitle) {
+        this.els.boardRuleStage.textContent =
+          "STAGE " + stageInfo.stageNumber + " / " + stageInfo.totalStages;
+        this.els.boardRuleTitle.textContent = activeChallenge
+          ? meta.label + " · Target = " + activeChallenge.target
+          : meta.label;
+        this.els.boardRuleCue.textContent = activeChallenge
+          ? "Solve: " + activeChallenge.left + " " + activeChallenge.op + " ? = " + activeChallenge.target
+          : meta.cue || meta.description;
+        const hasSeqCheckpoint =
+          Array.isArray(level.specialTiles) &&
+          level.specialTiles.some(
+            (st) =>
+              st.type === "checkpoint" &&
+              st.order !== undefined &&
+              st.targetStage !== undefined &&
+              !Rules.isSpecialTileUsed(ruleState, st.r, st.c)
+          );
+        this.els.boardRuleNext.textContent = hasSeqCheckpoint
+          ? "Next: Reach ⚑" + ((ruleState.checkpointOrder || 0) + 1)
+          : stageInfo.shiftByOpTile
+          ? "Next: Step on ⚡ OP"
+          : stageInfo.remainingToShift > 0
+          ? "Shift in " + stageInfo.remainingToShift + (stageInfo.remainingToShift === 1 ? " tile" : " tiles")
+          : "Final Stage";
+        const lifePen = ruleState.penaltyConfig.lifePenalty || 0;
+        this.els.boardRulePenalty.textContent =
+          lifePen > 0
+            ? "−" + ruleState.penaltyConfig.scorePenalty + " pts · −" + lifePen + " ♥"
+            : "−" + ruleState.penaltyConfig.scorePenalty + " pts";
+      }
+
+      this.els.ruleBadge.textContent = meta.label;
+      this.els.ruleBadge.className = "rule-badge " + meta.badgeClass;
+      this.els.ruleDescription.textContent = meta.description;
+      if (this.els.ruleExplanation) {
+        this.els.ruleExplanation.textContent = meta.explanation || "";
+      }
+      this.els.ruleProgress.textContent = Rules.getProgressText(ruleState);
+
+      this.els.statScore.textContent = String(ruleState.score);
+      if (this.els.statLives) {
+        const hearts = "♥".repeat(ruleState.lives) + "♡".repeat(Math.max(0, ruleState.maxLives - ruleState.lives));
+        this.els.statLives.textContent = hearts;
+      }
+      this.els.statMistakes.textContent =
+        maxMistakes > 0 ? ruleState.mistakes + " / " + maxMistakes : String(ruleState.mistakes);
+      this.els.statMoves.textContent = String(moves);
+      if (this.els.statCheckpoints && Rules.getCheckpointProgress) {
+        const cpProg = Rules.getCheckpointProgress(ruleState, level);
+        this.els.statCheckpoints.textContent = cpProg.completed + " / " + cpProg.total;
+      }
+      this.els.statBest.textContent = record ? record.bestScore.toLocaleString() : "—";
+
+      // Tutorial Coach Banner (shown on Level 1 Tutorial)
+      if (this.els.tutorialCoach && this.els.canvasStage) {
+        const isTut = Boolean(level.isTutorial);
+        this.els.tutorialCoach.classList.toggle("hidden", !isTut);
+        this.els.canvasStage.classList.toggle("has-tutorial", isTut);
+        if (isTut) {
+          this.els.tutorialStepText.textContent = this._getTutorialInstruction({
+            level,
+            moves,
+            playerPos,
+            stageInfo,
+            activeRule
+          });
+          this.els.tutorialRuleExplain.textContent = meta.explanation || meta.description;
+        }
+      }
+
+      this.els.btnUndo.disabled = !canUndo;
+    }
+
+    updateTimer(timeRemaining) {
+      if (!this.els.statTime) return;
+      if (timeRemaining === null || timeRemaining === undefined) {
+        this.els.statTime.textContent = "∞";
+        this.els.statTime.className = "stat-value";
+        return;
+      }
+      const secs = Math.max(0, Math.ceil(timeRemaining));
+      const mins = Math.floor(secs / 60);
+      const rem = secs % 60;
+      this.els.statTime.textContent = mins + ":" + (rem < 10 ? "0" + rem : rem);
+      this.els.statTime.className =
+        secs <= 20 ? "stat-value stat-time-urgent" : "stat-value stat-time-active";
+    }
+
+    _getTutorialInstruction({ level, moves, playerPos, stageInfo, activeRule }) {
+      const distToExit =
+        playerPos && level.goal
+          ? Math.abs(playerPos.r - level.goal.r) + Math.abs(playerPos.c - level.goal.c)
+          : 99;
+
+      if (stageInfo.stageNumber === stageInfo.totalStages && distToExit === 1) {
+        return "Final Step! Follow the golden arrow onto EXIT to complete the Tutorial!";
+      }
+      if (moves === 0) {
+        return "How to Move: Use Arrow Keys / WASD, swipe, or tap the glowing arrow tile (2)!";
+      }
+      if (stageInfo.stageNumber === 1) {
+        return "Great! Step onto one more EVEN number (4) to trigger Checkpoint 1.";
+      }
+      if (stageInfo.stageNumber === 2) {
+        return "Stage 2 (ODD NUMBERS): Follow the golden arrow onto odd tiles (5 → 7)!";
+      }
+      return (
+        "Stage 3 (" +
+        NumberPath.Rules.getRuleMeta(activeRule).label +
+        "): Follow 9 → 12 → 15 toward EXIT!"
+      );
+    }
+
+    showToast(message, variant = "warning") {
+      const el = this.els.toast;
+      el.textContent = message;
+      el.className = "game-toast";
+      if (variant === "success") el.classList.add("toast-success");
+      else if (variant === "error") el.classList.add("toast-error");
+
+      if (this.toastTimer) clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 2100);
+    }
+
+    isRuleChangeOpen() {
+      return Boolean(
+        this.els.overlayRuleChange && !this.els.overlayRuleChange.classList.contains("hidden")
+      );
+    }
+
+    pulseRuleBanner() {
+      if (!this.els.boardRuleBanner) return;
+      this.els.boardRuleBanner.classList.remove("rule-banner-shift");
+      void this.els.boardRuleBanner.offsetWidth;
+      this.els.boardRuleBanner.classList.add("rule-banner-shift");
+    }
+
+    showRuleChange({ stageNumber, totalStages, newRule, challenge, isInitial }) {
+      const meta = NumberPath.Rules.getRuleMeta(newRule);
+
+      // Animate banner shift
+      this.pulseRuleBanner();
+
+      if (this.els.overlayRuleChange) {
+        this.els.ruleChangeKicker.textContent = isInitial
+          ? "📘 STAGE " + stageNumber + " / " + totalStages + " · SEQUENCE GUIDE"
+          : "⚡ CHECKPOINT · STAGE " + stageNumber + " / " + totalStages;
+        this.els.ruleChangeTitle.textContent = challenge
+          ? meta.label + " · Target = " + challenge.target
+          : meta.label;
+        this.els.ruleChangeDesc.textContent = challenge
+          ? "Solve: " + challenge.left + " " + challenge.op + " ? = " + challenge.target + " (" + meta.explanation + ")"
+          : meta.description + (meta.explanation ? " " + meta.explanation : "");
+        this.els.overlayRuleChange.classList.remove("hidden");
+
