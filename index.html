@@ -296,3 +296,153 @@
 
               <h3 id="master-gate-stage-title" class="master-gate-stage-title">Stage 1 · Even-Number Seal</h3>
               <p id="master-gate-prompt" class="master-gate-prompt">Select the EVEN number to unlock Seal 1:</p>
+              <p id="master-gate-hint" class="master-gate-hint">Even numbers divide evenly by 2.</p>
+
+              <div class="master-gate-choices">
+                <button id="btn-gate-choice-0" class="gate-choice-btn" type="button">17</button>
+                <button id="btn-gate-choice-1" class="gate-choice-btn" type="button">24</button>
+                <button id="btn-gate-choice-2" class="gate-choice-btn" type="button">31</button>
+                <button id="btn-gate-choice-3" class="gate-choice-btn" type="button">45</button>
+              </div>
+
+              <p id="master-gate-feedback" class="master-gate-feedback" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Side HUD & Controls Panel -->
+      <aside class="side-panel">
+        <!-- Active Rule Card -->
+        <section class="panel-card rule-card">
+          <div class="card-header">
+            <span class="card-label">ACTIVE RULE</span>
+            <span id="rule-badge" class="rule-badge">EVEN NUMBERS</span>
+          </div>
+          <p id="rule-description" class="rule-description">
+            Walk only on even numbers (2, 4, 6, 8, 10...) to reach EXIT.
+          </p>
+          <p id="rule-explanation" class="rule-explanation">
+            Even numbers divide evenly by 2 and end in 0, 2, 4, 6, or 8.
+          </p>
+          <div class="progress-box">
+            <span class="progress-label">Rule Target</span>
+            <span id="rule-progress" class="progress-value">Valid: 2, 4, 6... → EXIT</span>
+          </div>
+        </section>
+
+        <!-- Secondary Progress Stats Card -->
+        <section class="panel-card stats-card stats-card-compact">
+          <div class="stat-item">
+            <span class="stat-label">Mistakes</span>
+            <span id="stat-mistakes" class="stat-value">0 / 5</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Moves</span>
+            <span id="stat-moves" class="stat-value">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Best</span>
+            <span id="stat-best" class="stat-value">—</span>
+          </div>
+        </section>
+
+        <!-- Compact Tile & State Legend -->
+        <section class="panel-card legend-card">
+          <div class="card-label">TILE STATES &amp; SPECIALS</div>
+          <ul class="legend-list legend-grid">
+            <li><span class="swatch swatch-valid"></span> Valid Step</li>
+            <li><span class="swatch swatch-invalid"></span> Invalid / Blocked</li>
+            <li><span class="swatch swatch-selected"></span> Selected Tile</li>
+            <li><span class="swatch swatch-completed"></span> Completed</li>
+            <li><span class="swatch swatch-hazard"></span> Hazard (Spike/Sentinel)</li>
+            <li><span class="swatch swatch-special"></span> Special (⚡/Gate/Glass)</li>
+            <li><span class="swatch swatch-exit"></span> EXIT Tile</li>
+          </ul>
+        </section>
+      </aside>
+    </main>
+
+    <!-- Bottom HUD Section: Movement Controls & Pause / Restart / Hint / Undo -->
+    <footer class="bottom-hud" aria-label="Player Controls &amp; Actions">
+      <div class="bottom-hud-dpad">
+        <div class="dpad-grid dpad-grid-dock">
+          <button id="dpad-up" class="dpad-btn dpad-up" type="button" aria-label="Move Up">▲</button>
+          <button id="dpad-left" class="dpad-btn dpad-left" type="button" aria-label="Move Left">◀</button>
+          <div class="dpad-center" aria-hidden="true"></div>
+          <button id="dpad-right" class="dpad-btn dpad-right" type="button" aria-label="Move Right">▶</button>
+          <button id="dpad-down" class="dpad-btn dpad-down" type="button" aria-label="Move Down">▼</button>
+        </div>
+        <p class="controls-hint">Tap adjacent tiles, swipe the board, or use the D-Pad (keyboard optional).</p>
+      </div>
+
+      <div class="bottom-hud-actions">
+        <button id="btn-pause" class="action-btn action-btn-pause" type="button" title="Pause Game (P)">
+          <span>⏸ Pause</span>
+          <kbd>P</kbd>
+        </button>
+        <button id="btn-hint" class="action-btn action-btn-hint" type="button" title="Show Hint (H)">
+          <span>💡 Hint</span>
+          <kbd>H</kbd>
+        </button>
+        <button id="btn-undo" class="action-btn" type="button" title="Undo Move (Z)">
+          <span>↶ Undo</span>
+          <kbd>Z</kbd>
+        </button>
+        <button id="btn-restart" class="action-btn action-btn-restart" type="button" title="Restart Level (R)">
+          <span>↻ Restart</span>
+          <kbd>R</kbd>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- How to Play Modal -->
+  <div id="modal-howto" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-howto-title">
+    <div class="modal-window modal-howto">
+      <div class="modal-header">
+        <h2 id="modal-howto-title">How to Play Number Path</h2>
+        <button id="btn-close-howto" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="howto-content">
+        <p>Guide the glowing Runner from <strong>START</strong> to the <strong>EXIT</strong> tile while obeying the level's active Number Rule and avoiding hazards.</p>
+        <div class="howto-grid">
+          <div class="howto-item">
+            <h3>Mathematical Rules &amp; Tiles</h3>
+            <ul>
+              <li><strong>Even / Odd &amp; Multiples:</strong> Match Even (2, 4, 6...), Odd (1, 3, 5...), or Multiples (3, 6, 9...).</li>
+              <li><strong>Operations (+, −, ×):</strong> Step on special <strong>＋</strong>, <strong>−</strong>, <strong>×</strong> tiles and solve the active target equation.</li>
+              <li><strong>Sequences &amp; Patterns:</strong> Master Primes (2, 3, 5, 7, 11...), Fibonacci (1, 1, 2, 3, 5, 8...), and hidden step patterns.</li>
+              <li><strong>Checkpoints &amp; Bonus Tiles:</strong> Reach Checkpoints (⚑) in order to shift rules, and collect Bonus Stars (★) for extra score.</li>
+              <li><strong>Lives &amp; Penalties:</strong> Start with 3 ♥ lives; wrong moves and hazard hits cost a life.</li>
+            </ul>
+          </div>
+          <div class="howto-item">
+            <h3>Hazards &amp; Master Gate</h3>
+            <ul>
+              <li><strong>Red &amp; Danger Zones:</strong> Red Skull tiles and pulsing Danger Zones reset you to your last safe tile and deduct 1 ♥.</li>
+              <li><strong>Moving Sentinels:</strong> Advance along their marked patrol path each turn — watch the orange next-tile warning ring.</li>
+              <li><strong>Restricted Zones:</strong> One-way directional tiles (<code>ONLY ↑</code>, <code>ONLY →</code>) limit which direction you may exit.</li>
+              <li><strong>NUMBER MASTER GATE:</strong> Complete all 3 final math seals (Even, Multiplication, Prime) on Level 5 to unlock EXIT!</li>
+            </ul>
+          </div>
+        </div>
+        <p class="howto-shortcuts">
+          <strong>Touch &amp; Mouse:</strong> Tap adjacent tiles, swipe on the board, or use the on-screen D-Pad · <strong>Optional Keys:</strong> <kbd>W A S D</kbd> / <kbd>Arrows</kbd> · <kbd>P</kbd> Pause · <kbd>H</kbd> Hint · <kbd>Z</kbd> Undo · <kbd>R</kbd> Restart · <kbd>M</kbd> Sound
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modular Game Scripts (ordered by dependency; compatible with both file:// and http://) -->
+  <script defer src="audio.js"></script>
+  <script defer src="rules.js"></script>
+  <script defer src="hazards.js"></script>
+  <script defer src="levels.js"></script>
+  <script defer src="board.js"></script>
+  <script defer src="player.js"></script>
+  <script defer src="controls.js"></script>
+  <script defer src="ui.js"></script>
+  <script defer src="game.js"></script>
+</body>
+</html>
