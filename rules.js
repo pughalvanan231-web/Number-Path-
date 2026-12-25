@@ -1115,3 +1115,283 @@
             { r: nr, c: nc },
             nextMoves
           );
+          if (outcome.hit) continue;
+        }
+
+        const nextPath = cur.path.concat([{ r: nr, c: nc }]);
+        if (nr === goal.r && nc === goal.c) {
+          return { solvable: true, minMoves: nextMoves, path: nextPath };
+        }
+
+        const sig = serializeState(nr, nc, nextMoves, nextRule, nextHazard);
+        if (!visited.has(sig)) {
+          visited.add(sig);
+          const nextNode = {
+            r: nr,
+            c: nc,
+            moves: nextMoves,
+            ruleState: nextRule,
+            hazardState: nextHazard,
+            path: nextPath
+          };
+          if (heap) pqPush(heap, nextNode);
+          else queue.push(nextNode);
+        }
+      }
+    }
+
+    return { solvable: false, minMoves: null, path: [] };
+  }
+
+  /**
+   * Ensures a level always has at least one valid route from START to EXIT.
+   * Repairs any impossible board before returning it.
+   */
+  function ensureSolvableLevel(level) {
+    const initialCheck = verifyLevelSolvable(level);
+    if (initialCheck.solvable) {
+      return { level, repaired: false, verification: initialCheck };
+    }
+
+    // Build a deterministic Manhattan path from START to EXIT and clear blockers/repair tiles
+    const repairedPath = [];
+    let cr = level.start.r;
+    let cc = level.start.c;
+    repairedPath.push({ r: cr, c: cc });
+    while (cr !== level.goal.r) {
+      cr += cr < level.goal.r ? 1 : -1;
+      repairedPath.push({ r: cr, c: cc });
+    }
+    while (cc !== level.goal.c) {
+      cc += cc < level.goal.c ? 1 : -1;
+      repairedPath.push({ r: cr, c: cc });
+    }
+
+    const pathSet = new Set(repairedPath.map((p) => p.r + "," + p.c));
+    level.walls = (level.walls || []).filter((w) => !pathSet.has(w[0] + "," + w[1]));
+    if (level.hazards) {
+      level.hazards.spikes = (level.hazards.spikes || []).filter(
+        (s) => !pathSet.has(s.r + "," + s.c)
+      );
+      level.hazards.redTiles = (level.hazards.redTiles || []).filter(
+        (rt) => !pathSet.has(rt[0] + "," + rt[1])
+      );
+      level.hazards.dangerZones = (level.hazards.dangerZones || []).filter(
+        (dz) => !pathSet.has(dz.r + "," + dz.c)
+      );
+      level.hazards.gates = (level.hazards.gates || []).filter(
+        (g) => !pathSet.has(g.r + "," + g.c)
+      );
+      level.hazards.sentinels = [];
+    }
+
+    const stages = normalizeStages(level);
+    let stageIdx = 0;
+    let collected = 0;
+    let lastVal = -Infinity;
+
+    const numByKey = new Map();
+    (level.numbers || []).forEach((n) => numByKey.set(n.r + "," + n.c, n));
+
+    repairedPath.forEach((cell, idx) => {
+      if (idx === 0) return;
+      if (cell.r === level.goal.r && cell.c === level.goal.c) return;
+
+      for (let s = stageIdx + 1; s < stages.length; s += 1) {
+        if (stages[s].atCount !== null && collected >= stages[s].atCount) stageIdx = s;
+      }
+      const activeRule = stages[stageIdx].rule;
+      const validVal = generateValidValueForRule(activeRule, lastVal, idx - 1);
+      lastVal = validVal;
+      collected += 1;
+
+      const key = cell.r + "," + cell.c;
+      const existing = numByKey.get(key);
+      if (existing) {
+        existing.value = validVal;
+      } else {
+        const added = { r: cell.r, c: cell.c, value: validVal };
+        level.numbers.push(added);
+        numByKey.set(key, added);
+      }
+    });
+
+    const finalCheck = verifyLevelSolvable(level);
+    if (finalCheck.solvable) {
+      level.par = finalCheck.minMoves;
+    }
+    return { level, repaired: true, verification: finalCheck };
+  }
+
+  function getHintNextStep(level, playerPos, currentMoves, ruleState, hazardState) {
+    if (!level || !playerPos) return { ok: false };
+    const result = verifyLevelSolvable(level, 35000, {
+      startPos: { r: playerPos.r, c: playerPos.c },
+      initialMoves: currentMoves || 0,
+      initialRuleState: ruleState,
+      initialHazardState: hazardState
+    });
+    if (result.solvable && result.path && result.path.length > 1) {
+      const next = result.path[1];
+      const numTile = (level.numbers || []).find((n) => n.r === next.r && n.c === next.c);
+      const special = getSpecialTileAt(level, next.r, next.c);
+      const isGoal = level.goal.r === next.r && level.goal.c === next.c;
+      let reason = "Move to highlighted tile (" + next.r + ", " + next.c + ")";
+      if (isGoal) reason = "Head onto EXIT!";
+      else if (special) reason = "Step onto " + (special.label || special.type.toUpperCase()) + " tile!";
+      else if (numTile) reason = "Step onto valid number " + formatTileValue(ruleState.mode, numTile.value) + "!";
+      return { ok: true, cell: next, reason };
+    }
+    return { ok: false, reason: "Try Undo (Z) or Restart (R) if blocked!" };
+  }
+
+  // ========================================================================
+  // NUMBER MASTER GATE — 3-Stage Final Boss Challenge
+  // ========================================================================
+
+  function createMasterGateState(level) {
+    if (!level || !level.masterGate || !Array.isArray(level.masterGate.stages)) {
+      return null;
+    }
+    return {
+      enabled: true,
+      name: level.masterGate.name || "NUMBER MASTER GATE",
+      bonusPoints: level.masterGate.bonusPoints || 500,
+      unlocked: false,
+      active: false,
+      stageIndex: 0,
+      mistakes: 0,
+      stages: level.masterGate.stages.map((s) => ({
+        stage: s.stage,
+        type: s.type,
+        title: s.title,
+        prompt: s.prompt,
+        hint: s.hint,
+        left: s.left,
+        right: s.right,
+        choices: s.choices.slice(),
+        answer: s.answer,
+        bonusPoints: s.bonusPoints || 150,
+        solved: false
+      }))
+    };
+  }
+
+  function cloneMasterGateState(mgState) {
+    if (!mgState) return null;
+    return {
+      ...mgState,
+      stages: mgState.stages.map((s) => ({
+        ...s,
+        choices: s.choices.slice()
+      }))
+    };
+  }
+
+  function evaluateMasterGateAnswer(mgState, ruleState, choiceValue) {
+    if (!mgState || mgState.unlocked || mgState.stageIndex >= mgState.stages.length) {
+      return { ok: false, reason: "Gate already unlocked." };
+    }
+    const stage = mgState.stages[mgState.stageIndex];
+    let valid = false;
+    let wrongReason = "Not valid for this gate seal.";
+
+    if (stage.type === "EVEN") {
+      valid = isEven(choiceValue);
+      wrongReason = choiceValue + " is odd! Choose an EVEN number (divisible by 2).";
+    } else if (stage.type === "MULTIPLICATION") {
+      valid = choiceValue === stage.left * stage.right;
+      wrongReason = stage.left + " × " + stage.right + " ≠ " + choiceValue + "!";
+    } else if (stage.type === "PRIME") {
+      valid = isPrime(choiceValue);
+      wrongReason = choiceValue + " is not prime! Choose a number with only 1 and itself as factors.";
+    }
+
+    if (!valid) {
+      mgState.mistakes += 1;
+      const penalty = 50;
+      if (ruleState) {
+        ruleState.score = Math.max(0, ruleState.score - penalty);
+      }
+      return {
+        ok: false,
+        penalty,
+        reason: wrongReason
+      };
+    }
+
+    stage.solved = true;
+    let pointsAwarded = stage.bonusPoints || 150;
+    mgState.stageIndex += 1;
+    const allUnlocked = mgState.stageIndex >= mgState.stages.length;
+    if (allUnlocked) {
+      mgState.unlocked = true;
+      mgState.active = false;
+      pointsAwarded += mgState.bonusPoints || 500;
+    }
+    if (ruleState) {
+      ruleState.score += pointsAwarded;
+    }
+
+    return {
+      ok: true,
+      stageNumber: stage.stage || mgState.stageIndex,
+      pointsAwarded,
+      allUnlocked
+    };
+  }
+
+  NumberPath.Rules = {
+    DEFAULT_PENALTY_CONFIG,
+    // Reusable mathematical rule functions
+    isEven,
+    isOdd,
+    isMultipleOf,
+    isMultipleOf2,
+    isMultipleOf3,
+    isMultipleOf5,
+    isPrime,
+    isFibonacci,
+    isAdditionValid,
+    isSubtractionValid,
+    isMultiplicationValid,
+    isAscending,
+    isNumberPattern,
+    isOperationAnswerValid,
+    isNumberValid,
+    // Rule engine helpers
+    getPenaltyConfig,
+    getRuleMeta,
+    getActiveRule,
+    getActiveChallenge,
+    getOpTileAt,
+    getSpecialTileAt,
+    isSpecialTileUsed,
+    canActivateSpecialTile,
+    activateOperationTile,
+    activateSpecialTile,
+    getStageInfo,
+    getNewlyValidTiles,
+    createRuleState,
+    cloneRuleState,
+    isCollected,
+    isDiscoveredInvalid,
+    canStepOnNumber,
+    applyNumberTile,
+    applySafeTileScore,
+    applyMistakePenalty,
+    applyLifePenalty,
+    getCheckpointProgress,
+    isGoalUnlocked,
+    getProgressText,
+    formatTileValue,
+    generateValidValueForRule,
+    verifyLevelSolvable,
+    ensureSolvableLevel,
+    getHintNextStep,
+    // Number Master Gate helpers
+    createMasterGateState,
+    cloneMasterGateState,
+    evaluateMasterGateAnswer
+  };
+})(window);
