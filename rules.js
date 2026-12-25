@@ -277,3 +277,282 @@
       }
       case "ADDITION":
         return {
+          label: "ADD +" + step + " RULE",
+          cue: "Each number must equal previous + " + step,
+          badgeClass: "mode-sequence",
+          explanation: "Add " + step + " to your previous number to find the next valid tile.",
+          description: "Step on numbers increasing by +" + step + " at every numbered tile."
+        };
+      case "SUBTRACTION":
+        return {
+          label: "SUBTRACT −" + step + " RULE",
+          cue: "Each number must equal previous − " + step,
+          badgeClass: "mode-target_sum",
+          explanation: "Subtract " + step + " from your previous number to find the next valid tile.",
+          description: "Step on numbers decreasing by −" + step + " at every numbered tile."
+        };
+      case "MULTIPLICATION":
+        return {
+          label: "MULTIPLY ×" + factor + " RULE",
+          cue: "Each number must equal previous × " + factor,
+          badgeClass: "mode-ascending",
+          explanation: "Multiply your previous number by " + factor + " to find the next valid tile.",
+          description: "Step on numbers multiplied by ×" + factor + " at every numbered tile."
+        };
+      case "ASCENDING":
+        return {
+          label: "ASCENDING ORDER",
+          cue: "Each number must be greater than the last",
+          badgeClass: "mode-ascending",
+          explanation: "Every new number you step on must be strictly larger than the previous one.",
+          description: "Each number you step on must be strictly greater than the previous number."
+        };
+      case "OP_ADDITION":
+        return {
+          label: "ADDITION (+)",
+          cue: "Solve Target = Left + Tile",
+          badgeClass: "mode-sequence",
+          explanation: "Pick the tile number that adds to the left number to equal the Target.",
+          description: "Step on the number that solves the Addition target."
+        };
+      case "OP_SUBTRACTION":
+        return {
+          label: "SUBTRACTION (−)",
+          cue: "Solve Target = Left − Tile",
+          badgeClass: "mode-target_sum",
+          explanation: "Pick the tile number subtracted from the left number to equal the Target.",
+          description: "Step on the number that solves the Subtraction target."
+        };
+      case "OP_MULTIPLICATION":
+        return {
+          label: "MULTIPLICATION (×)",
+          cue: "Solve Target = Left × Tile",
+          badgeClass: "mode-parity",
+          explanation: "Pick the tile number that multiplies with the left number to equal the Target.",
+          description: "Step on the number that solves the Multiplication target."
+        };
+      default:
+        return {
+          label: "NUMBER RULE",
+          cue: "Follow the active rule to EXIT",
+          badgeClass: "mode-sequence",
+          explanation: "Only step on tiles matching the current mathematical rule.",
+          description: "Follow the mathematical rule to reach EXIT."
+        };
+    }
+  }
+
+  function normalizeStages(level) {
+    if (Array.isArray(level.ruleStages) && level.ruleStages.length > 0) {
+      return level.ruleStages.map((s) => ({
+        atCount: s.atCount !== undefined ? s.atCount : null,
+        challenges: Array.isArray(s.challenges)
+          ? s.challenges.map((ch) => ({ ...ch }))
+          : null,
+        rule: { ...s.rule }
+      }));
+    }
+    return [{ atCount: 0, challenges: null, rule: { ...(level.rule || { mode: "EVEN_NUMBERS" }) } }];
+  }
+
+  function _syncActiveRuleProps(state, rule) {
+    state.mode = rule.mode;
+    state.divisor = rule.divisor || 3;
+    state.step = rule.step || 2;
+    state.base = rule.base || 4;
+    state.factor = rule.factor || 2;
+  }
+
+  function createRuleState(level) {
+    const stages = normalizeStages(level);
+    const firstRule = stages[0].rule;
+    const penalty = getPenaltyConfig(level);
+    const state = {
+      stages,
+      stageIndex: 0,
+      challengeIndex: 0,
+      mode: firstRule.mode,
+      divisor: firstRule.divisor || 3,
+      step: firstRule.step || 2,
+      base: firstRule.base || 4,
+      factor: firstRule.factor || 2,
+      lastValue: -Infinity,
+      score: 0,
+      mistakes: 0,
+      lives: penalty.maxLives,
+      maxLives: penalty.maxLives,
+      penaltyConfig: penalty,
+      collectedKeys: [],
+      scoredKeys: [],
+      activatedOpKeys: [],
+      checkpointOrder: 0,
+      checkpointsCompleted: 0,
+      discoveredInvalidKeys: []
+    };
+    return state;
+  }
+
+  function cloneRuleState(state) {
+    return {
+      stages: state.stages.map((s) => ({
+        atCount: s.atCount,
+        challenges: s.challenges ? s.challenges.map((ch) => ({ ...ch })) : null,
+        rule: { ...s.rule }
+      })),
+      stageIndex: state.stageIndex,
+      challengeIndex: state.challengeIndex,
+      mode: state.mode,
+      divisor: state.divisor,
+      step: state.step,
+      base: state.base,
+      factor: state.factor,
+      lastValue: state.lastValue,
+      score: state.score,
+      mistakes: state.mistakes,
+      lives: state.lives,
+      maxLives: state.maxLives,
+      penaltyConfig: { ...state.penaltyConfig },
+      collectedKeys: state.collectedKeys.slice(),
+      scoredKeys: state.scoredKeys.slice(),
+      activatedOpKeys: state.activatedOpKeys.slice(),
+      checkpointOrder: state.checkpointOrder || 0,
+      checkpointsCompleted: state.checkpointsCompleted || 0,
+      discoveredInvalidKeys: state.discoveredInvalidKeys.slice()
+    };
+  }
+
+  function getActiveRule(ruleState) {
+    return ruleState.stages[ruleState.stageIndex].rule;
+  }
+
+  function getActiveChallenge(ruleState) {
+    const stage = ruleState.stages[ruleState.stageIndex];
+    if (!stage || !stage.challenges || stage.challenges.length === 0) return null;
+    const idx = Math.min(ruleState.challengeIndex, stage.challenges.length - 1);
+    return stage.challenges[idx];
+  }
+
+  function getOpTileAt(level, r, c) {
+    return getSpecialTileAt(level, r, c);
+  }
+
+  function getSpecialTileAt(level, r, c) {
+    if (!level) return null;
+    if (Array.isArray(level.specialTiles)) {
+      const found = level.specialTiles.find((st) => st.r === r && st.c === c);
+      if (found) return found;
+    }
+    if (Array.isArray(level.opTiles)) {
+      const op = level.opTiles.find((o) => o.r === r && o.c === c);
+      if (op) {
+        const inferredType =
+          op.symbol === "−" || op.symbol === "-"
+            ? "subtraction"
+            : op.symbol === "×" || op.symbol === "*"
+            ? "multiplication"
+            : "addition";
+        return { ...op, type: op.type || inferredType };
+      }
+    }
+    return null;
+  }
+
+  function isSpecialTileUsed(ruleState, r, c) {
+    return ruleState.activatedOpKeys.indexOf(tileKey(r, c)) !== -1;
+  }
+
+  function canActivateSpecialTile(ruleState, specialTile) {
+    if (!specialTile) return { ok: true, reason: "" };
+    if (isSpecialTileUsed(ruleState, specialTile.r, specialTile.c)) {
+      return { ok: true, reason: "" };
+    }
+    if (specialTile.type === "checkpoint" && specialTile.order !== undefined) {
+      const expected = (ruleState.checkpointOrder || 0) + 1;
+      if (specialTile.order > expected) {
+        return {
+          ok: false,
+          reason: "Sequential Checkpoint: Activate ⚑" + expected + " before ⚑" + specialTile.order + "!"
+        };
+      }
+    }
+    return { ok: true, reason: "" };
+  }
+
+  function activateOperationTile(ruleState, opTile) {
+    return activateSpecialTile(ruleState, opTile);
+  }
+
+  function activateSpecialTile(ruleState, specialTile) {
+    if (!specialTile) return { activated: false, ruleChanged: false };
+    const key = tileKey(specialTile.r, specialTile.c);
+    if (ruleState.activatedOpKeys.indexOf(key) !== -1) {
+      return { activated: false, ruleChanged: false };
+    }
+    const check = canActivateSpecialTile(ruleState, specialTile);
+    if (!check.ok) {
+      return { activated: false, ruleChanged: false, reason: check.reason };
+    }
+    ruleState.activatedOpKeys.push(key);
+    if (specialTile.type === "checkpoint" && specialTile.order !== undefined) {
+      ruleState.checkpointOrder = Math.max(ruleState.checkpointOrder || 0, specialTile.order);
+    }
+
+    const type = specialTile.type || "addition";
+    let ruleChanged = false;
+    let previousRule = { ...getActiveRule(ruleState) };
+    let newRule = previousRule;
+
+    // 1. Stage switch if targetStage is provided
+    if (
+      specialTile.targetStage !== undefined &&
+      specialTile.targetStage !== ruleState.stageIndex &&
+      specialTile.targetStage < ruleState.stages.length
+    ) {
+      ruleState.stageIndex = specialTile.targetStage;
+      ruleState.challengeIndex = 0;
+      newRule = { ...getActiveRule(ruleState) };
+      _syncActiveRuleProps(ruleState, newRule);
+      ruleState.discoveredInvalidKeys = [];
+      ruleChanged = true;
+    }
+
+    // 2. Direct challenge override (e.g. Addition/Subtraction/Multiplication tile)
+    if (specialTile.challenge) {
+      const stage = ruleState.stages[ruleState.stageIndex];
+      const opModeMap = {
+        addition: "OP_ADDITION",
+        subtraction: "OP_SUBTRACTION",
+        multiplication: "OP_MULTIPLICATION"
+      };
+      if (opModeMap[type]) {
+        stage.rule = { ...stage.rule, mode: opModeMap[type] };
+        _syncActiveRuleProps(ruleState, stage.rule);
+        newRule = { ...stage.rule };
+      }
+      stage.challenges = [{ ...specialTile.challenge }];
+      ruleState.challengeIndex = 0;
+      ruleState.discoveredInvalidKeys = [];
+      ruleChanged = true;
+    }
+
+    // 3. Points & visual effect metadata
+    let pointsAwarded = 0;
+    let effectText = "";
+    let color = "#38bdf8";
+    let isCheckpoint = false;
+
+    if (type === "bonus") {
+      pointsAwarded = specialTile.bonusPoints || 250;
+      ruleState.score += pointsAwarded;
+      effectText = "★ +" + pointsAwarded + " BONUS!";
+      color = "#fbbf24";
+    } else if (type === "checkpoint") {
+      pointsAwarded = specialTile.bonusPoints !== undefined ? specialTile.bonusPoints : 50;
+      ruleState.score += pointsAwarded;
+      ruleState.checkpointsCompleted = (ruleState.checkpointsCompleted || 0) + 1;
+      isCheckpoint = true;
+      effectText = specialTile.order !== undefined
+        ? "⚑ CHECKPOINT " + specialTile.order + "!"
+        : "⚑ CHECKPOINT!";
+      color = "#2dd4bf";
+    } else if (type === "addition") {
