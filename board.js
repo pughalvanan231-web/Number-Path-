@@ -843,3 +843,285 @@
 
           // Unique Visual Design for Each of the 5 Special Tiles
           if (specialTile) {
+            const stUsed = Rules.isSpecialTileUsed(ruleState, r, c);
+            const stType = specialTile.type || "addition";
+            const stAllowed = Rules.canActivateSpecialTile
+              ? Rules.canActivateSpecialTile(ruleState, specialTile).ok
+              : true;
+            ctx.save();
+
+            if (!stUsed) {
+              if (stType === "addition") {
+                // Circular cyan medallion
+                ctx.fillStyle = "rgba(255, 255, 255, 0.2)";
+                ctx.beginPath();
+                ctx.arc(center.x, center.y - 4, cellSize * 0.25, 0, Math.PI * 2);
+                ctx.fill();
+              } else if (stType === "subtraction") {
+                // Diamond coral emblem frame
+                const d = cellSize * 0.27;
+                ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+                ctx.beginPath();
+                ctx.moveTo(center.x, center.y - 4 - d);
+                ctx.lineTo(center.x + d, center.y - 4);
+                ctx.lineTo(center.x, center.y - 4 + d);
+                ctx.lineTo(center.x - d, center.y - 4);
+                ctx.closePath();
+                ctx.fill();
+              } else if (stType === "multiplication") {
+                // Pulsing violet ring
+                ctx.strokeStyle = "rgba(253, 224, 71, 0.65)";
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.arc(center.x, center.y - 4, cellSize * 0.25, 0, Math.PI * 2);
+                ctx.stroke();
+              } else if (stType === "checkpoint") {
+                // Beacon ring
+                const bPulse = 0.22 + Math.sin(timeSec * 5) * 0.04;
+                ctx.strokeStyle = "rgba(204, 251, 241, 0.7)";
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.arc(center.x, center.y - 4, cellSize * bPulse, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              } else if (stType === "bonus") {
+                // Sparkling golden shimmer
+                const gAlpha = 0.4 + 0.4 * Math.sin(timeSec * 6);
+                ctx.strokeStyle = "rgba(255, 255, 255, " + gAlpha.toFixed(2) + ")";
+                ctx.lineWidth = 2;
+                drawRoundedRect(ctx, pos.x + 5, pos.y + 4, cellSize - 10, cellSize - 14, Math.max(5, tileRadius - 3));
+                ctx.stroke();
+              }
+            }
+
+            ctx.fillStyle = stUsed
+              ? "#a7f3d0"
+              : !stAllowed
+              ? "#fde68a"
+              : stType === "bonus"
+              ? "#1e1b4b"
+              : "#ffffff";
+            ctx.font = "900 " + Math.floor(cellSize * 0.34) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            const mainSymbol =
+              stType === "checkpoint" && specialTile.order !== undefined && !stUsed
+                ? "⚑" + specialTile.order
+                : specialTile.symbol || "★";
+            ctx.fillText(mainSymbol, center.x, center.y - 5);
+
+            ctx.font = "800 " + Math.max(9, Math.floor(cellSize * 0.14)) + "px sans-serif";
+            const subLabel = stUsed
+              ? "DONE"
+              : !stAllowed && specialTile.order !== undefined
+              ? "WAIT ⚑" + ((ruleState.checkpointOrder || 0) + 1)
+              : specialTile.label || stType.toUpperCase();
+            ctx.fillText(
+              subLabel,
+              center.x,
+              pos.y + cellSize - Math.max(10, cellSize * 0.16)
+            );
+            ctx.restore();
+          }
+
+          // Restricted Movement Zone (One-Way Directional Exit Overlay)
+          if (restrictedZone) {
+            ctx.save();
+            ctx.strokeStyle = "rgba(251, 191, 36, 0.78)";
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 4]);
+            drawRoundedRect(
+              ctx,
+              pos.x + 3,
+              pos.y + 3,
+              cellSize - 6,
+              cellSize - 10,
+              Math.max(5, tileRadius - 2)
+            );
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const pillW = Math.max(28, Math.floor(cellSize * 0.56));
+            const pillH = Math.max(14, Math.floor(cellSize * 0.22));
+            const pillX = pos.x + cellSize - pillW - 4;
+            const pillY = pos.y + 4;
+            ctx.fillStyle = "rgba(217, 119, 6, 0.94)";
+            drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 6);
+            ctx.fill();
+            ctx.strokeStyle = "#fef08a";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.fillStyle = "#fffbeb";
+            ctx.font = "900 " + Math.max(9, Math.floor(cellSize * 0.15)) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(
+              "ONLY " + restrictedZone.symbol,
+              pillX + pillW / 2,
+              pillY + pillH / 2 + 0.5
+            );
+            ctx.restore();
+          }
+
+          // Safe Tile Shield Emblem
+          if (safeTile) {
+            ctx.save();
+            ctx.fillStyle = "#ccfbf1";
+            ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("SAFE", center.x, center.y - 2);
+            ctx.restore();
+          }
+
+          // Crumble glass cracks
+          if (crumble && !crumble.broken) {
+            ctx.save();
+            ctx.strokeStyle = "rgba(224, 242, 254, 0.6)";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(pos.x + cellSize * 0.2, pos.y + cellSize * 0.2);
+            ctx.lineTo(center.x - 2, center.y + 2);
+            ctx.lineTo(pos.x + cellSize * 0.78, pos.y + cellSize * 0.32);
+            ctx.moveTo(center.x - 2, center.y + 2);
+            ctx.lineTo(pos.x + cellSize * 0.34, pos.y + cellSize * 0.76);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Pulse Spikes
+          if (spike) {
+            const armed = Hazards.isSpikeArmed(spike, player.moves);
+            const until = Hazards.turnsUntilSpikeArmed(spike, player.moves);
+            ctx.save();
+            if (armed) {
+              const sOff = cellSize * 0.19;
+              const sRad = cellSize * 0.1;
+              ctx.fillStyle = "#ffe4e6";
+              [
+                [-sOff, -sOff],
+                [sOff, -sOff],
+                [-sOff, sOff],
+                [sOff, sOff]
+              ].forEach(([dx, dy]) => {
+                ctx.beginPath();
+                ctx.moveTo(center.x + dx, center.y + dy - sRad);
+                ctx.lineTo(center.x + dx - sRad * 0.85, center.y + dy + sRad * 0.8);
+                ctx.lineTo(center.x + dx + sRad * 0.85, center.y + dy + sRad * 0.8);
+                ctx.closePath();
+                ctx.fill();
+              });
+            } else {
+              // Retracted warning dots + countdown pip
+              ctx.fillStyle = "rgba(251, 113, 133, 0.55)";
+              const sOff = cellSize * 0.18;
+              [
+                [-sOff, -sOff],
+                [sOff, -sOff],
+                [-sOff, sOff],
+                [sOff, sOff]
+              ].forEach(([dx, dy]) => {
+                ctx.beginPath();
+                ctx.arc(center.x + dx, center.y + dy, 3.2, 0, Math.PI * 2);
+                ctx.fill();
+              });
+
+              ctx.fillStyle = "#fde047";
+              ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.19)) + "px sans-serif";
+              ctx.textAlign = "right";
+              ctx.textBaseline = "bottom";
+              ctx.fillText(String(until), pos.x + cellSize - 6, pos.y + cellSize - 7);
+            }
+            ctx.restore();
+          }
+
+          // Laser Gates
+          if (gate) {
+            ctx.save();
+            if (!gate.open) {
+              ctx.strokeStyle = "#fde047";
+              ctx.lineWidth = 3;
+              [-0.18, 0, 0.18].forEach((offset) => {
+                ctx.beginPath();
+                ctx.moveTo(pos.x + 8, center.y + cellSize * offset - 2);
+                ctx.lineTo(pos.x + cellSize - 8, center.y + cellSize * offset - 2);
+                ctx.stroke();
+              });
+            } else {
+              ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
+              ctx.setLineDash([4, 4]);
+              ctx.lineWidth = 1.6;
+              drawRoundedRect(ctx, pos.x + 6, pos.y + 6, cellSize - 12, cellSize - 16, 6);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+            ctx.restore();
+          }
+
+          // Pressure Switch
+          if (sw) {
+            ctx.save();
+            ctx.fillStyle = "#fffbeb";
+            ctx.font = "800 " + Math.floor(cellSize * 0.36) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("⚡", center.x, center.y - 1);
+            ctx.restore();
+          }
+
+          // START Tile Label
+          if (isStart) {
+            ctx.save();
+            ctx.fillStyle = "#dbeafe";
+            ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.19)) + "px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("START", center.x, center.y - 2);
+            ctx.restore();
+          }
+
+          // EXIT Tile Label
+          if (isExit) {
+            const gateSealed = masterGateState && !masterGateState.unlocked;
+            ctx.save();
+            if (gateSealed) {
+              const gPulse = 1 + Math.sin(timeSec * 5) * 0.05;
+              ctx.translate(center.x, center.y - 4);
+              ctx.scale(gPulse, gPulse);
+              ctx.fillStyle = "#fef08a";
+              ctx.font = "900 " + Math.max(9, Math.floor(cellSize * 0.2)) + "px sans-serif";
+              ctx.textAlign = "center";
+              ctx.textBaseline = "middle";
+              ctx.fillText("👑 GATE", 0, -2);
+              ctx.restore();
+
+              // Draw 3 seal progress crystals on the locked Master Gate tile
+              ctx.save();
+              const stages = masterGateState.stages || [];
+              const spacing = Math.max(8, cellSize * 0.22);
+              stages.forEach((st, idx) => {
+                const sx = center.x + (idx - 1) * spacing;
+                const sy = pos.y + cellSize - Math.max(11, cellSize * 0.19);
+                ctx.beginPath();
+                ctx.arc(sx, sy, Math.max(3, cellSize * 0.065), 0, Math.PI * 2);
+                ctx.fillStyle = st.solved ? "#34d399" : "#f59e0b";
+                ctx.fill();
+                ctx.strokeStyle = "#fffbeb";
+                ctx.lineWidth = 1.1;
+                ctx.stroke();
+              });
+              ctx.restore();
+            } else {
+              const pulse = goalUnlocked ? 1 + Math.sin(timeSec * 4.5) * 0.06 : 1;
+              ctx.translate(center.x, center.y - 2);
+              ctx.scale(pulse, pulse);
+              if (goalUnlocked) {
+                ctx.fillStyle = "#ecfdf5";
+                ctx.font = "900 " + Math.max(12, Math.floor(cellSize * 0.25)) + "px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("EXIT", 0, 0);
+              } else {
+                ctx.fillStyle = "#cbd5e1";
