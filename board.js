@@ -1125,3 +1125,285 @@
                 ctx.fillText("EXIT", 0, 0);
               } else {
                 ctx.fillStyle = "#cbd5e1";
+                ctx.font = "800 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("🔒 EXIT", 0, 0);
+              }
+              ctx.restore();
+            }
+          }
+
+          // Number Tile Numeral & Completed/Invalid Badge
+          if (numTile) {
+            const collected = Rules.isCollected(ruleState, r, c);
+            const discoveredInvalid = Rules.isDiscoveredInvalid(ruleState, r, c);
+            const label = Rules.formatTileValue(ruleState.mode, numTile.value);
+
+            ctx.save();
+            ctx.fillStyle = collected
+              ? "#ecfdf5"
+              : discoveredInvalid
+              ? "#fecdd3"
+              : "#ffffff";
+            ctx.font = "900 " + Math.floor(cellSize * 0.42) + "px 'Segoe UI', system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(label, center.x, center.y - 1);
+
+            if (collected) {
+              ctx.fillStyle = "#d1fae5";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.2)) + "px sans-serif";
+              ctx.textAlign = "right";
+              ctx.textBaseline = "top";
+              ctx.fillText("✓", pos.x + cellSize - 6, pos.y + 4);
+            } else if (discoveredInvalid) {
+              ctx.fillStyle = "#fb7185";
+              ctx.font = "900 " + Math.max(10, Math.floor(cellSize * 0.19)) + "px sans-serif";
+              ctx.textAlign = "right";
+              ctx.textBaseline = "top";
+              ctx.fillText("✕", pos.x + cellSize - 6, pos.y + 4);
+            }
+            ctx.restore();
+          }
+
+          // ------------------------------------------------------------------
+          // 3. Visual State Overlays: Selected Path / Hover / Invalid
+          // ------------------------------------------------------------------
+          const isReachableNeighbor =
+            isAdjacent &&
+            !isWall &&
+            !(crumble && crumble.broken) &&
+            !(gate && !gate.open) &&
+            !(tempBlock && Hazards.isTempBlocked(tempBlock, player.moves + 1)) &&
+            !(numTile && Rules.isDiscoveredInvalid(ruleState, r, c)) &&
+            status === "playing";
+
+          if (isReachableNeighbor) {
+            const dangerNext = Hazards.isTileDangerousOnTurn(
+              hazardState,
+              { r: player.r, c: player.c },
+              { r, c },
+              player.moves + 1
+            );
+            const ruleOk = !numTile || Rules.canStepOnNumber(ruleState, numTile).ok;
+
+            ctx.save();
+            drawRoundedRect(ctx, pos.x + 1, pos.y + 1, cellSize - 2, cellSize - 6, tileRadius);
+            if (level.safePathHighlight && dangerNext.dangerous) {
+              // Warning border on dangerous adjacent tile
+              ctx.strokeStyle = isHovered ? "#fb7185" : "rgba(251, 113, 133, 0.85)";
+              ctx.lineWidth = isHovered ? 2.8 : 2.1;
+              ctx.setLineDash([5, 3]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            } else if (level.safePathHighlight && ruleOk && !dangerNext.dangerous) {
+              // Safe-Path Highlighting
+              ctx.strokeStyle = isHovered ? "#6ee7b7" : "rgba(52, 211, 153, 0.88)";
+              ctx.lineWidth = isHovered ? 3 : 2.3;
+              ctx.stroke();
+            } else {
+              ctx.strokeStyle = isHovered ? "#67e8f9" : "rgba(56, 189, 248, 0.55)";
+              ctx.lineWidth = isHovered ? 2.8 : 1.6;
+              ctx.stroke();
+            }
+
+            if (!numTile && !isExit && !sw && !isStart && !safeTile && !redTile && !sentinelPosSet.has(key)) {
+              ctx.fillStyle = isHovered ? "#67e8f9" : "rgba(103, 232, 249, 0.45)";
+              ctx.beginPath();
+              ctx.arc(center.x, center.y - 2, isHovered ? 5 : 3.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            if (isHovered) {
+              drawCornerReticle(
+                ctx,
+                pos.x + 3,
+                pos.y + 3,
+                cellSize - 6,
+                dangerNext.dangerous ? "#fb7185" : "#f8fafc",
+                2.2
+              );
+            }
+            ctx.restore();
+          } else if (isHovered && isInvalidNeighbor) {
+            this._drawInvalidOverlay(ctx, pos, cellSize, tileRadius, center);
+          }
+
+          // Tutorial Mode: softly highlight all uncollected tiles valid for current rule
+          if (
+            level.isTutorial &&
+            status === "playing" &&
+            numTile &&
+            !Rules.isCollected(ruleState, r, c) &&
+            Rules.canStepOnNumber(ruleState, numTile).ok
+          ) {
+            const tutPulse = 0.5 + 0.35 * Math.sin(timeSec * 4.5);
+            ctx.save();
+            ctx.globalAlpha = tutPulse;
+            drawRoundedRect(ctx, pos.x + 2, pos.y + 2, cellSize - 4, cellSize - 8, tileRadius - 1);
+            ctx.strokeStyle = "#38bdf8";
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Active Selected Tile (Player's current tile)
+          if (isSelected) {
+            ctx.save();
+            drawRoundedRect(ctx, pos.x - 1, pos.y - 1, cellSize + 2, cellSize - 2, tileRadius + 1);
+            ctx.strokeStyle = "#f8fafc";
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+            drawCornerReticle(ctx, pos.x + 2, pos.y + 2, cellSize - 4, "#38bdf8", 2.4);
+            ctx.restore();
+          }
+        }
+      }
+
+      // Draw Patrol Sentinels (Hazard Tiles) with smooth motion interpolation
+      hazardState.sentinels.forEach((sent, idx) => {
+        const curPos = sent.path[sent.index];
+        const nextStep = Hazards.getNextSentinelStep(sent);
+        if (!this.sentinelVisuals[idx]) {
+          this.sentinelVisuals[idx] = { r: curPos[0], c: curPos[1] };
+        }
+        const sv = this.sentinelVisuals[idx];
+        sv.r += (curPos[0] - sv.r) * 0.28;
+        sv.c += (curPos[1] - sv.c) * 0.28;
+        const curCenter = metrics.cellCenter(sv.r, sv.c);
+        const nextCenter = metrics.cellCenter(nextStep.pos[0], nextStep.pos[1]);
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(249, 115, 22, 0.25)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        sent.path.forEach((p, idx) => {
+          const pc = metrics.cellCenter(p[0], p[1]);
+          if (idx === 0) ctx.moveTo(pc.x, pc.y);
+          else ctx.lineTo(pc.x, pc.y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const dx = nextCenter.x - curCenter.x;
+        const dy = nextCenter.y - curCenter.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const arrowX = curCenter.x + (dx / dist) * cellSize * 0.38;
+        const arrowY = curCenter.y + (dy / dist) * cellSize * 0.38;
+        ctx.fillStyle = "#fb923c";
+        ctx.beginPath();
+        ctx.arc(arrowX, arrowY, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Warning indicator on sentinel's next destination tile
+        const nextTopLeft = metrics.cellTopLeft(nextStep.pos[0], nextStep.pos[1]);
+        const warnPulse = 0.45 + 0.35 * Math.sin(timeSec * 8);
+        ctx.save();
+        ctx.globalAlpha = warnPulse;
+        drawRoundedRect(
+          ctx,
+          nextTopLeft.x + 3,
+          nextTopLeft.y + 3,
+          cellSize - 6,
+          cellSize - 10,
+          Math.max(5, tileRadius - 2)
+        );
+        ctx.strokeStyle = "#fb923c";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        const sR = cellSize * 0.27;
+        ctx.translate(curCenter.x, curCenter.y - 1);
+        ctx.rotate(timeSec * 1.4);
+        ctx.fillStyle = "#f97316";
+        ctx.strokeStyle = "#ffedd5";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -sR);
+        ctx.lineTo(sR, 0);
+        ctx.lineTo(0, sR);
+        ctx.lineTo(-sR, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#090e1a";
+        ctx.beginPath();
+        ctx.arc(0, 0, sR * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Render Newly Valid Tile Highlights (during checkpoint rule shift)
+      this.newlyValidHighlights.forEach((hl) => {
+        const ratio = Math.max(0, hl.life / hl.maxLife);
+        const pulse = 0.55 + 0.45 * Math.sin(timeSec * 10);
+        const pos = metrics.cellTopLeft(hl.r, hl.c);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, ratio * 1.4) * pulse;
+        drawRoundedRect(ctx, pos.x - 2, pos.y - 2, cellSize + 4, cellSize - 2, tileRadius + 2);
+        ctx.fillStyle = "rgba(251, 191, 36, 0.16)";
+        ctx.fill();
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Render Hint Beacon Highlight
+      if (this.hintTile) {
+        const hPos = metrics.cellTopLeft(this.hintTile.r, this.hintTile.c);
+        const hPulse = 0.6 + 0.4 * Math.sin(timeSec * 8);
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.hintTile.life * 2) * hPulse;
+        drawRoundedRect(ctx, hPos.x - 3, hPos.y - 3, cellSize + 6, cellSize, tileRadius + 3);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#fde047";
+        ctx.font = "900 " + Math.max(12, Math.floor(cellSize * 0.25)) + "px sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "top";
+        ctx.fillText("💡", hPos.x + cellSize - 4, hPos.y + 4);
+        ctx.restore();
+      }
+
+      // Render Tile Selection Pulse Rings
+      this.tileSelections.forEach((sel) => {
+        const progress = 1 - sel.life / sel.maxLife;
+        const sCenter = metrics.cellCenter(sel.r, sel.c);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.85);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(sCenter.x, sCenter.y, cellSize * (0.28 + progress * 0.34), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // Render EXIT Opening Shockwave
+      if (this.exitOpenAnim) {
+        const progress = 1 - this.exitOpenAnim.life / this.exitOpenAnim.maxLife;
+        const eCenter = metrics.cellCenter(this.exitOpenAnim.r, this.exitOpenAnim.c);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, (1 - progress) * 0.9);
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(eCenter.x, eCenter.y, cellSize * (0.4 + progress * 1.1), 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Render Expanding Rule-Change Shockwave
+      if (this.ruleWave) {
+        const progress = 1 - this.ruleWave.life / this.ruleWave.maxLife;
+        const wCenter = metrics.cellCenter(this.ruleWave.r, this.ruleWave.c);
+        const radius = progress * this.logicalSize * 0.85;
