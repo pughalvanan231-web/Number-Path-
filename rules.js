@@ -556,3 +556,283 @@
         : "⚑ CHECKPOINT!";
       color = "#2dd4bf";
     } else if (type === "addition") {
+      pointsAwarded = 30;
+      ruleState.score += pointsAwarded;
+      effectText = "＋ ADDITION!";
+      color = "#38bdf8";
+    } else if (type === "subtraction") {
+      pointsAwarded = 30;
+      ruleState.score += pointsAwarded;
+      effectText = "－ SUBTRACTION!";
+      color = "#fb923c";
+    } else if (type === "multiplication") {
+      pointsAwarded = 30;
+      ruleState.score += pointsAwarded;
+      effectText = "× MULTIPLY!";
+      color = "#c084fc";
+    }
+
+    return {
+      activated: true,
+      type,
+      ruleChanged,
+      previousRule,
+      newRule,
+      isCheckpoint,
+      pointsAwarded,
+      effectText,
+      color,
+      stageNumber: ruleState.stageIndex + 1,
+      totalStages: ruleState.stages.length
+    };
+  }
+
+  function getStageInfo(ruleState) {
+    const totalStages = ruleState.stages.length;
+    const stageIndex = ruleState.stageIndex;
+    const nextStage = stageIndex + 1 < totalStages ? ruleState.stages[stageIndex + 1] : null;
+    const collectedCount = ruleState.collectedKeys.length;
+    const hasCountShift = nextStage && nextStage.atCount !== null;
+    return {
+      stageIndex,
+      stageNumber: stageIndex + 1,
+      totalStages,
+      nextAtCount: hasCountShift ? nextStage.atCount : null,
+      remainingToShift: hasCountShift ? Math.max(0, nextStage.atCount - collectedCount) : 0,
+      shiftByOpTile: Boolean(nextStage && nextStage.atCount === null)
+    };
+  }
+
+  function getNewlyValidTiles(ruleState, level) {
+    if (!level || !level.numbers) return [];
+    return level.numbers
+      .filter((n) => !isCollected(ruleState, n.r, n.c) && canStepOnNumber(ruleState, n).ok)
+      .map((n) => ({ r: n.r, c: n.c, value: n.value }));
+  }
+
+  function tileKey(r, c) {
+    return r + "," + c;
+  }
+
+  function isCollected(ruleState, r, c) {
+    return ruleState.collectedKeys.indexOf(tileKey(r, c)) !== -1;
+  }
+
+  function isDiscoveredInvalid(ruleState, r, c) {
+    return ruleState.discoveredInvalidKeys.indexOf(tileKey(r, c)) !== -1;
+  }
+
+  function getInvalidReason(ruleState, val) {
+    switch (ruleState.mode) {
+      case "EVEN_NUMBERS":
+        return val + " is not an Even number!";
+      case "ODD_NUMBERS":
+        return val + " is not an Odd number!";
+      case "MULTIPLES_OF_2":
+        return val + " is not a multiple of 2!";
+      case "MULTIPLES_OF_3":
+        return val + " is not a multiple of 3!";
+      case "MULTIPLES_OF_5":
+        return val + " is not a multiple of 5!";
+      case "MULTIPLES":
+        return val + " is not a multiple of " + ruleState.divisor + "!";
+      case "PRIME_NUMBERS":
+        return val + " is not a Prime number!";
+      case "FIBONACCI":
+        return val + " is not a Fibonacci number!";
+      case "NUMBER_PATTERN":
+        return val + " is not in the +" + ruleState.step + " pattern!";
+      case "ADDITION":
+        return "Need " + (ruleState.lastValue + ruleState.step) + " (+" + ruleState.step + ")!";
+      case "SUBTRACTION":
+        return "Need " + (ruleState.lastValue - ruleState.step) + " (−" + ruleState.step + ")!";
+      case "MULTIPLICATION":
+        return "Need " + (ruleState.lastValue * ruleState.factor) + " (×" + ruleState.factor + ")!";
+      case "ASCENDING":
+        return val + " must be greater than " + ruleState.lastValue + "!";
+      case "OP_ADDITION":
+      case "OP_SUBTRACTION":
+      case "OP_MULTIPLICATION": {
+        const ch = getActiveChallenge(ruleState);
+        if (ch) {
+          return ch.left + " " + ch.op + " " + val + " ≠ " + ch.target + "!";
+        }
+        return val + " does not solve the target!";
+      }
+      default:
+        return val + " violates the active rule!";
+    }
+  }
+
+  function canStepOnNumber(ruleState, numberTile) {
+    if (!numberTile) return { ok: true };
+    if (isCollected(ruleState, numberTile.r, numberTile.c)) {
+      return { ok: true };
+    }
+
+    if (
+      ruleState.mode === "OP_ADDITION" ||
+      ruleState.mode === "OP_SUBTRACTION" ||
+      ruleState.mode === "OP_MULTIPLICATION"
+    ) {
+      const ch = getActiveChallenge(ruleState);
+      if (ch && !isOperationAnswerValid(ch, numberTile.value)) {
+        return { ok: false, reason: getInvalidReason(ruleState, numberTile.value) };
+      }
+      return { ok: true };
+    }
+
+    const valid = isNumberValid(ruleState, numberTile.value, ruleState);
+    if (!valid) {
+      return { ok: false, reason: getInvalidReason(ruleState, numberTile.value) };
+    }
+    return { ok: true };
+  }
+
+  function applyNumberTile(ruleState, numberTile) {
+    if (!numberTile) {
+      return { newlyCollected: false, pointsAwarded: 0, ruleChanged: false };
+    }
+    const key = tileKey(numberTile.r, numberTile.c);
+    if (ruleState.collectedKeys.indexOf(key) !== -1) {
+      return { newlyCollected: false, pointsAwarded: 0, ruleChanged: false };
+    }
+
+    ruleState.collectedKeys.push(key);
+    ruleState.lastValue = numberTile.value;
+
+    const stage = ruleState.stages[ruleState.stageIndex];
+    if (stage && stage.challenges && ruleState.challengeIndex < stage.challenges.length - 1) {
+      ruleState.challengeIndex += 1;
+    }
+
+    let pointsAwarded = 0;
+    if (ruleState.scoredKeys.indexOf(key) === -1) {
+      ruleState.scoredKeys.push(key);
+      pointsAwarded = ruleState.penaltyConfig.pointsPerValidNumber;
+      ruleState.score += pointsAwarded;
+    }
+
+    // Check predefined count-based checkpoint stage transitions
+    let ruleChanged = false;
+    let previousRule = null;
+    let newRule = null;
+    const collectedCount = ruleState.collectedKeys.length;
+    let nextIdx = ruleState.stageIndex;
+    for (let i = ruleState.stageIndex + 1; i < ruleState.stages.length; i += 1) {
+      if (ruleState.stages[i].atCount !== null && collectedCount >= ruleState.stages[i].atCount) {
+        nextIdx = i;
+      }
+    }
+
+    let checkpointBonus = 0;
+    if (nextIdx !== ruleState.stageIndex) {
+      previousRule = { ...getActiveRule(ruleState) };
+      ruleState.stageIndex = nextIdx;
+      ruleState.challengeIndex = 0;
+      ruleState.checkpointsCompleted = (ruleState.checkpointsCompleted || 0) + 1;
+      checkpointBonus = ruleState.penaltyConfig.checkpointBonus || 75;
+      ruleState.score += checkpointBonus;
+      newRule = { ...getActiveRule(ruleState) };
+      _syncActiveRuleProps(ruleState, newRule);
+      ruleState.discoveredInvalidKeys = [];
+      ruleChanged = true;
+    }
+
+    return {
+      newlyCollected: true,
+      pointsAwarded,
+      checkpointBonus,
+      ruleChanged,
+      previousRule,
+      newRule,
+      stageNumber: ruleState.stageIndex + 1,
+      totalStages: ruleState.stages.length
+    };
+  }
+
+  function applySafeTileScore(ruleState, r, c) {
+    const key = tileKey(r, c);
+    if (ruleState.scoredKeys.indexOf(key) !== -1) return 0;
+    ruleState.scoredKeys.push(key);
+    const pts = ruleState.penaltyConfig.pointsPerSafeTile;
+    ruleState.score += pts;
+    return pts;
+  }
+
+  function applyMistakePenalty(ruleState, r, c) {
+    const key = tileKey(r, c);
+    if (r !== undefined && c !== undefined && ruleState.discoveredInvalidKeys.indexOf(key) === -1) {
+      ruleState.discoveredInvalidKeys.push(key);
+    }
+
+    const penalty = ruleState.penaltyConfig;
+    ruleState.mistakes += 1;
+    ruleState.score = Math.max(0, ruleState.score - penalty.scorePenalty);
+
+    const lifePen = penalty.lifePenalty !== undefined ? penalty.lifePenalty : 0;
+    const lifeResult =
+      lifePen > 0
+        ? applyLifePenalty(ruleState, lifePen)
+        : { lives: ruleState.lives, maxLives: ruleState.maxLives, outOfLives: false };
+
+    const exceeded = penalty.maxMistakes > 0 && ruleState.mistakes >= penalty.maxMistakes;
+    return {
+      scorePenalty: penalty.scorePenalty,
+      movePenalty: penalty.movePenalty,
+      lifePenalty: lifePen,
+      lives: lifeResult.lives,
+      maxLives: lifeResult.maxLives,
+      outOfLives: lifeResult.outOfLives,
+      mistakes: ruleState.mistakes,
+      maxMistakes: penalty.maxMistakes,
+      exceeded
+    };
+  }
+
+  function applyLifePenalty(ruleState, amount = 1) {
+    ruleState.lives = Math.max(0, ruleState.lives - amount);
+    return {
+      lives: ruleState.lives,
+      maxLives: ruleState.maxLives,
+      outOfLives: ruleState.lives <= 0
+    };
+  }
+
+  function getCheckpointProgress(ruleState, level) {
+    if (!ruleState) return { completed: 0, total: 0 };
+    const specialCps =
+      level && Array.isArray(level.specialTiles)
+        ? level.specialTiles.filter((st) => st.type === "checkpoint")
+        : [];
+    if (specialCps.length > 0) {
+      const completed = specialCps.filter((st) =>
+        isSpecialTileUsed(ruleState, st.r, st.c)
+      ).length;
+      return { completed, total: specialCps.length };
+    }
+    const totalStages = ruleState.stages ? ruleState.stages.length : 1;
+    const totalCount = Math.max(0, totalStages - 1);
+    const completedCount = Math.min(totalCount, ruleState.checkpointsCompleted || 0);
+    return { completed: completedCount, total: totalCount };
+  }
+
+  function isGoalUnlocked() {
+    return true;
+  }
+
+  function getProgressText(ruleState) {
+    switch (ruleState.mode) {
+      case "EVEN_NUMBERS":
+        return "Valid: 2, 4, 6, 8, 10... → EXIT";
+      case "ODD_NUMBERS":
+        return "Valid: 1, 3, 5, 7, 9... → EXIT";
+      case "MULTIPLES_OF_2":
+        return "Valid: Multiples of 2 → EXIT";
+      case "MULTIPLES_OF_3":
+        return "Valid: Multiples of 3 → EXIT";
+      case "MULTIPLES_OF_5":
+        return "Valid: Multiples of 5 → EXIT";
+      case "MULTIPLES":
+        return "Valid: Multiples of " + ruleState.divisor + " → EXIT";
+      case "PRIME_NUMBERS":
