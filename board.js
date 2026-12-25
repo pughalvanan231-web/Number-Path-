@@ -279,3 +279,285 @@
         const speed = 55 + Math.random() * 110;
         this.particles.push({
           x: center.x,
+          y: center.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7,
+          size: 2.5 + Math.random() * 3,
+          color
+        });
+      }
+    }
+
+    spawnFloatingText(r, c, text, color = "#34d399") {
+      if (!this.metrics) return;
+      const center = this.metrics.cellCenter(r, c);
+      this.floatingTexts.push({
+        x: center.x,
+        y: center.y - 6,
+        text,
+        color,
+        life: 0.75,
+        maxLife: 0.75
+      });
+    }
+
+    clearEffects() {
+      this.particles = [];
+      this.floatingTexts = [];
+      this.invalidFlashes = [];
+      this.newlyValidHighlights = [];
+      this.dangerWarnings = [];
+      this.ruleWave = null;
+      this.successWave = null;
+      this.masterGateOpening = null;
+      this.finalSuccess = null;
+      this.hintTile = null;
+      this.tileSelections = [];
+      this.exitOpenAnim = null;
+      this.sentinelVisuals = [];
+      this.shakeTimer = 0;
+    }
+
+    update(dt) {
+      if (this.shakeTimer > 0) {
+        this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+      }
+      if (this.ruleWave) {
+        this.ruleWave.life -= dt;
+        if (this.ruleWave.life <= 0) this.ruleWave = null;
+      }
+      if (this.successWave) {
+        this.successWave.life -= dt;
+        if (this.successWave.life <= 0) this.successWave = null;
+      }
+      if (this.masterGateOpening) {
+        this.masterGateOpening.life -= dt;
+        if (this.masterGateOpening.life <= 0) this.masterGateOpening = null;
+      }
+      if (this.finalSuccess) {
+        this.finalSuccess.life -= dt;
+        if (this.finalSuccess.life <= 0) this.finalSuccess = null;
+      }
+      if (this.hintTile) {
+        this.hintTile.life -= dt;
+        if (this.hintTile.life <= 0) this.hintTile = null;
+      }
+      if (this.exitOpenAnim) {
+        this.exitOpenAnim.life -= dt;
+        if (this.exitOpenAnim.life <= 0) this.exitOpenAnim = null;
+      }
+      for (let i = this.tileSelections.length - 1; i >= 0; i -= 1) {
+        this.tileSelections[i].life -= dt;
+        if (this.tileSelections[i].life <= 0) {
+          this.tileSelections.splice(i, 1);
+        }
+      }
+      for (let i = this.dangerWarnings.length - 1; i >= 0; i -= 1) {
+        this.dangerWarnings[i].life -= dt;
+        if (this.dangerWarnings[i].life <= 0) {
+          this.dangerWarnings.splice(i, 1);
+        }
+      }
+      for (let i = this.newlyValidHighlights.length - 1; i >= 0; i -= 1) {
+        this.newlyValidHighlights[i].life -= dt;
+        if (this.newlyValidHighlights[i].life <= 0) {
+          this.newlyValidHighlights.splice(i, 1);
+        }
+      }
+      for (let i = this.invalidFlashes.length - 1; i >= 0; i -= 1) {
+        this.invalidFlashes[i].life -= dt;
+        if (this.invalidFlashes[i].life <= 0) this.invalidFlashes.splice(i, 1);
+      }
+
+      for (let i = this.particles.length - 1; i >= 0; i -= 1) {
+        const p = this.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.92;
+        p.vy *= 0.92;
+        p.life -= dt;
+        if (p.life <= 0) this.particles.splice(i, 1);
+      }
+
+      for (let i = this.floatingTexts.length - 1; i >= 0; i -= 1) {
+        const ft = this.floatingTexts[i];
+        ft.y -= 34 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+      }
+    }
+
+    _evaluateCellMove(r, c, ctxInfo) {
+      const { wallSet, hazardState, ruleState, numberMap, goalUnlocked, level, nextTurn, playerR, playerC } = ctxInfo;
+      const key = r + "," + c;
+      if (wallSet.has(key)) return { valid: false, reason: "wall" };
+      if (
+        playerR !== undefined &&
+        playerC !== undefined &&
+        NumberPath.Hazards.canLeaveRestrictedZone &&
+        !NumberPath.Hazards.canLeaveRestrictedZone(hazardState, playerR, playerC, r - playerR, c - playerC).ok
+      ) {
+        return { valid: false, reason: "restricted_zone" };
+      }
+      if (NumberPath.Hazards.isTileBlocked(hazardState, r, c, nextTurn || 0).blocked) {
+        return { valid: false, reason: "blocked" };
+      }
+      const numTile = numberMap.get(key);
+      if (numTile && !NumberPath.Rules.canStepOnNumber(ruleState, numTile).ok) {
+        return { valid: false, reason: "rule" };
+      }
+      const specialTile = NumberPath.Rules.getSpecialTileAt(level, r, c);
+      if (
+        specialTile &&
+        NumberPath.Rules.canActivateSpecialTile &&
+        !NumberPath.Rules.canActivateSpecialTile(ruleState, specialTile).ok
+      ) {
+        return { valid: false, reason: "checkpoint_order" };
+      }
+      if (level.goal.r === r && level.goal.c === c && !goalUnlocked) {
+        return { valid: false, reason: "locked_exit" };
+      }
+      return { valid: true };
+    }
+
+    render(state) {
+      const { level, player, ruleState, hazardState, masterGateState, timeSec, status } = state;
+      const ctx = this.ctx;
+      const metrics = this.computeMetrics(level);
+      const { cellSize } = metrics;
+      const tileRadius = Math.max(8, Math.floor(cellSize * 0.18));
+      const Hazards = NumberPath.Hazards;
+      const Rules = NumberPath.Rules;
+
+      ctx.clearRect(0, 0, this.logicalSize, this.logicalSize);
+
+      ctx.save();
+      if (this.shakeTimer > 0) {
+        const intensity = (this.shakeTimer / 0.28) * 7;
+        const sx = Math.sin(this.shakeTimer * 75) * intensity;
+        const sy = Math.cos(this.shakeTimer * 60) * (intensity * 0.45);
+        ctx.translate(sx, sy);
+      }
+
+      // Subtle arena backdrop
+      const bgGrad = ctx.createRadialGradient(
+        this.logicalSize * 0.5,
+        this.logicalSize * 0.5,
+        24,
+        this.logicalSize * 0.5,
+        this.logicalSize * 0.5,
+        this.logicalSize * 0.72
+      );
+      bgGrad.addColorStop(0, "#14203c");
+      bgGrad.addColorStop(1, "#090e1c");
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, this.logicalSize, this.logicalSize);
+
+      const wallSet = new Set(level.walls.map((w) => w[0] + "," + w[1]));
+      const numberMap = new Map();
+      level.numbers.forEach((n) => numberMap.set(n.r + "," + n.c, n));
+      const trailSet = new Set(player.trail.map((p) => p.r + "," + p.c));
+      const sentinelPosSet = new Set(
+        hazardState.sentinels.map((s) => s.path[s.index][0] + "," + s.path[s.index][1])
+      );
+
+      const goalUnlocked = Rules.isGoalUnlocked(ruleState);
+      const ctxInfo = {
+        wallSet,
+        hazardState,
+        ruleState,
+        numberMap,
+        goalUnlocked,
+        level,
+        nextTurn: player.moves + 1,
+        playerR: player.r,
+        playerC: player.c
+      };
+
+      // Render every rounded-square tile
+      for (let r = 0; r < level.rows; r += 1) {
+        for (let c = 0; c < level.cols; c += 1) {
+          const key = r + "," + c;
+          const pos = metrics.cellTopLeft(r, c);
+          const center = metrics.cellCenter(r, c);
+
+          const isWall = wallSet.has(key);
+          const redTile = Hazards.getRedTileAt(hazardState, r, c);
+          const dangerZone = Hazards.getDangerZoneAt(hazardState, r, c);
+          const tempBlock = Hazards.getTempBlockedAt(hazardState, r, c);
+          const safeTile = Hazards.getSafeTileAt(hazardState, r, c);
+          const specialTile = Rules.getSpecialTileAt(level, r, c);
+          const crumble = Hazards.getCrumbleAt(hazardState, r, c);
+          const spike = Hazards.getSpikeAt(hazardState, r, c);
+          const gate = Hazards.getGateAt(hazardState, r, c);
+          const sw = Hazards.getSwitchAt(hazardState, r, c);
+          const restrictedZone = Hazards.getRestrictedZoneAt
+            ? Hazards.getRestrictedZoneAt(hazardState, r, c)
+            : null;
+          const isStart = level.start.r === r && level.start.c === c;
+          const isExit = level.goal.r === r && level.goal.c === c;
+          const numTile = numberMap.get(key);
+
+          const isSelected = player.r === r && player.c === c;
+          const isVisited = trailSet.has(key);
+          const isAdjacent = Math.abs(r - player.r) + Math.abs(c - player.c) === 1;
+          const isHovered = this.hoverCell && this.hoverCell.r === r && this.hoverCell.c === c;
+          const stepCheck = isAdjacent ? this._evaluateCellMove(r, c, ctxInfo) : { valid: false };
+          const isValidNeighbor = isAdjacent && stepCheck.valid && status === "playing";
+          const isInvalidNeighbor = isAdjacent && !stepCheck.valid && status === "playing";
+
+          // ------------------------------------------------------------------
+          // 1. Base Tile by Type & State (Colorful 2D Rounded-Square Tiles)
+          // ------------------------------------------------------------------
+          ctx.save();
+
+          if (isWall) {
+            // Solid Wall (Blocked / Invalid Obstacle)
+            drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+              top: "#1e293b",
+              bottom: "#0f172a",
+              lip: "#060a14",
+              border: isHovered && isInvalidNeighbor ? "rgba(251, 113, 133, 0.7)" : "rgba(71, 85, 105, 0.45)",
+              borderWidth: 1.5
+            });
+            // Subtle stone cross-hatch
+            const pad = cellSize * 0.25;
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(pos.x + pad, pos.y + pad);
+            ctx.lineTo(pos.x + cellSize - pad, pos.y + cellSize - pad - 3);
+            ctx.moveTo(pos.x + cellSize - pad, pos.y + pad);
+            ctx.lineTo(pos.x + pad, pos.y + cellSize - pad - 3);
+            ctx.stroke();
+          } else if (crumble && crumble.broken) {
+            // Collapsed Void (Invalid Tile)
+            drawRoundedRect(ctx, pos.x + 2, pos.y + 2, cellSize - 4, cellSize - 4, tileRadius);
+            ctx.fillStyle = "rgba(3, 6, 14, 0.92)";
+            ctx.fill();
+            ctx.strokeStyle = isHovered && isInvalidNeighbor
+              ? "rgba(251, 113, 133, 0.75)"
+              : "rgba(100, 116, 139, 0.22)";
+            ctx.setLineDash([5, 4]);
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else if (isExit) {
+            // EXIT Tile (Unlocked vs Master Gate Sealed vs Locked)
+            const gateSealed = masterGateState && !masterGateState.unlocked;
+            if (gateSealed) {
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#6d28d9",
+                bottom: "#3b0764",
+                lip: "#1e0538",
+                border: "#fde047",
+                borderWidth: 2.4
+              });
+            } else if (goalUnlocked) {
+              drawBevelTile(ctx, pos.x, pos.y, cellSize, tileRadius, {
+                top: "#34d399",
+                bottom: "#059669",
+                lip: "#065f46",
+                border: "#a7f3d0",
