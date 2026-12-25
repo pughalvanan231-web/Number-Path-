@@ -305,3 +305,157 @@
         newPos[1] === fromPos.c &&
         oldPos[0] === toPos.r &&
         oldPos[1] === toPos.c;
+      if (landedOnPlayer || swappedWithPlayer) {
+        return { hit: true, reason: "Hit by a Moving Hazard!" };
+      }
+    }
+    return { hit: false };
+  }
+
+  /**
+   * Safe-zone detection: checks if (r, c) is a safe haven or hazard-free on turn.
+   */
+  function isSafeZone(hazardState, level, r, c, turn = 0) {
+    if (level && level.start && level.start.r === r && level.start.c === c) {
+      return { safe: true, type: "start" };
+    }
+    if (level && level.goal && level.goal.r === r && level.goal.c === c) {
+      return { safe: true, type: "exit" };
+    }
+    if (getSafeTileAt(hazardState, r, c)) {
+      return { safe: true, type: "safeTile" };
+    }
+    if (getRedTileAt(hazardState, r, c)) {
+      return { safe: false, type: "redTile" };
+    }
+    const dz = getDangerZoneAt(hazardState, r, c);
+    if (dz && isDangerZoneArmed(dz, turn)) {
+      return { safe: false, type: "dangerZone" };
+    }
+    const sp = getSpikeAt(hazardState, r, c);
+    if (sp && isSpikeArmed(sp, turn)) {
+      return { safe: false, type: "spike" };
+    }
+    const onSentinel = hazardState.sentinels.some((s) => {
+      const pos = s.path[s.index];
+      return pos[0] === r && pos[1] === c;
+    });
+    if (onSentinel) {
+      return { safe: false, type: "sentinel" };
+    }
+    return { safe: true, type: "clear" };
+  }
+
+  function advanceTurn(hazardState, fromPos, toPos, nextTurn) {
+    // 1. Static Dangerous Red Tile
+    if (getRedTileAt(hazardState, toPos.r, toPos.c)) {
+      return { hit: true, reason: "Entered a Dangerous Red Tile!" };
+    }
+
+    // 2. Temporary Danger Zone on destination at nextTurn
+    const dz = getDangerZoneAt(hazardState, toPos.r, toPos.c);
+    if (dz && isDangerZoneArmed(dz, nextTurn)) {
+      return { hit: true, reason: "Caught in a Temporary Danger Zone!" };
+    }
+
+    // 3. Spike hazard on destination at nextTurn
+    const spike = getSpikeAt(hazardState, toPos.r, toPos.c);
+    if (spike && isSpikeArmed(spike, nextTurn)) {
+      return { hit: true, reason: "Stepped onto an armed Pulse Spike!" };
+    }
+
+    // 4. Advance sentinels along their movement pattern and test collision
+    for (let i = 0; i < hazardState.sentinels.length; i += 1) {
+      const sent = hazardState.sentinels[i];
+      const oldPos = sent.path[sent.index];
+      const nextStep = getNextSentinelStep(sent);
+      sent.index = nextStep.index;
+      sent.dir = nextStep.dir;
+      const newPos = nextStep.pos;
+
+      const landedOnPlayer = newPos[0] === toPos.r && newPos[1] === toPos.c;
+      const swappedWithPlayer =
+        newPos[0] === fromPos.r &&
+        newPos[1] === fromPos.c &&
+        oldPos[0] === toPos.r &&
+        oldPos[1] === toPos.c;
+
+      if (landedOnPlayer || swappedWithPlayer) {
+        return { hit: true, reason: "Hit by a Moving Hazard!" };
+      }
+    }
+
+    // 5. Collapse crumble tile left behind
+    let crumbled = false;
+    const prevCrumble = getCrumbleAt(hazardState, fromPos.r, fromPos.c);
+    if (prevCrumble && !prevCrumble.broken) {
+      prevCrumble.broken = true;
+      crumbled = true;
+    }
+
+    // 6. Trigger pressure switch if landed on one
+    let switchToggled = false;
+    const sw = getSwitchAt(hazardState, toPos.r, toPos.c);
+    if (sw) {
+      hazardState.gates.forEach((gate) => {
+        if (gate.id === sw.id) {
+          gate.open = !gate.open;
+        }
+      });
+      switchToggled = true;
+    }
+
+    return { hit: false, crumbled, switchToggled };
+  }
+
+  /**
+   * Ensures hazards never block every valid route to EXIT.
+   * Uses Rules.verifyLevelSolvable and prunes blocking hazards if needed.
+   */
+  function validateOrPruneHazards(level) {
+    const Rules = NumberPath.Rules;
+    if (!Rules || typeof Rules.verifyLevelSolvable !== "function") {
+      return { solvable: true, pruned: false };
+    }
+    const check = Rules.verifyLevelSolvable(level);
+    if (check.solvable) {
+      return { solvable: true, pruned: false, minMoves: check.minMoves };
+    }
+    const repaired = Rules.ensureSolvableLevel(level);
+    return {
+      solvable: repaired.verification.solvable,
+      pruned: repaired.repaired,
+      minMoves: repaired.verification.minMoves
+    };
+  }
+
+  NumberPath.Hazards = {
+    createHazardState,
+    cloneHazardState,
+    isSpikeArmed,
+    turnsUntilSpikeArmed,
+    isDangerZoneArmed,
+    isDangerZoneWarning,
+    turnsUntilDangerZoneArmed,
+    isTempBlocked,
+    isTempBlockedWarning,
+    getRedTileAt,
+    getDangerZoneAt,
+    getTempBlockedAt,
+    getSafeTileAt,
+    getCrumbleAt,
+    getGateAt,
+    getSpikeAt,
+    getSwitchAt,
+    getRestrictedZoneAt,
+    canLeaveRestrictedZone,
+    isTileBlocked,
+    getNextSentinelStep,
+    getWarningIndicators,
+    isTileDangerousOnTurn,
+    checkCollision,
+    isSafeZone,
+    advanceTurn,
+    validateOrPruneHazards
+  };
+})(window);
