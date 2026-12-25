@@ -848,3 +848,429 @@ kbd {
 
 .swatch {
   width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.swatch-valid {
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  border: 1px solid #bae6fd;
+}
+.swatch-invalid {
+  background: rgba(251, 113, 133, 0.22);
+  border: 1.5px dashed #fb7185;
+}
+.swatch-selected {
+  background: #0ea5e9;
+  box-shadow: 0 0 0 2px #f8fafc;
+}
+.swatch-completed {
+  background: linear-gradient(180deg, #34d399, #059669);
+  border: 1px solid #a7f3d0;
+}
+.swatch-hazard {
+  background: linear-gradient(180deg, #fb7185, #e11d48);
+}
+.swatch-special {
+  background: linear-gradient(180deg, #fbbf24, #d97706);
+}
+.swatch-exit {
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+}
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 18, 0.76);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 50;
+}
+
+.modal-window {
+  width: 100%;
+  max-width: 680px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-lg);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.modal-header h2 {
+  font-size: 1.2rem;
+}
+
+.levels-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.level-tile {
+  text-align: left;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.level-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-cyan);
+}
+
+.level-tile.current {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.3);
+}
+
+.level-tile-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent-cyan);
+}
+
+.level-tile-stars {
+  color: var(--accent-amber);
+  letter-spacing: 1px;
+}
+
+.level-tile-name {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.level-tile-meta {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 14px;
+}
+
+.total-stars {
+  font-weight: 700;
+  color: var(--accent-amber);
+  font-size: 0.92rem;
+}
+
+.btn-danger-ghost {
+  font-size: 0.8rem;
+  color: var(--accent-rose);
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(251, 113, 133, 0.25);
+}
+
+.btn-danger-ghost:hover {
+  background: rgba(251, 113, 133, 0.12);
+}
+
+.howto-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.howto-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.howto-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+
+.howto-item h3 {
+  font-size: 0.92rem;
+  color: var(--accent-cyan);
+  margin-bottom: 8px;
+}
+
+.howto-item ul {
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.83rem;
+}
+
+.howto-shortcuts {
+  padding: 10px 14px;
+  background: rgba(9, 14, 26, 0.6);
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+}
+
+/* Responsive Tablet & Mobile Breakpoints */
+@media (max-width: 960px) {
+  .app-shell {
+    min-height: auto;
+  }
+
+  .game-layout {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .board-rule-banner,
+  .tutorial-coach,
+  .canvas-frame,
+  .canvas-stage.has-tutorial .board-rule-banner,
+  .canvas-stage.has-tutorial .tutorial-coach,
+  .canvas-stage.has-tutorial .canvas-frame {
+    width: min(100%, 540px);
+  }
+
+  .side-panel {
+    max-width: 540px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 600px) {
+  .top-bar {
+    justify-content: center;
+  }
+
+  .howto-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .canvas-frame {
+    padding: 8px;
+  }
+}
+
+/* ==========================================================================
+   Introduction Screen — Colorful 2D Puzzle Graphics
+   ========================================================================== */
+
+.intro-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 20% 15%, #1e2d5a 0%, #0d152b 52%, #070b16 100%);
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.intro-screen.intro-leaving {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.intro-bg-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.intro-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(11, 16, 34, 0.12) 0%, rgba(6, 9, 20, 0.68) 100%);
+  pointer-events: none;
+}
+
+.intro-card {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 480px;
+  padding: 34px 28px 28px;
+  border-radius: 26px;
+  background: linear-gradient(170deg, rgba(25, 37, 68, 0.94) 0%, rgba(15, 23, 44, 0.96) 100%);
+  border: 2px solid rgba(125, 211, 252, 0.35);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    0 0 0 6px rgba(56, 189, 248, 0.08),
+    inset 0 2px 0 rgba(255, 255, 255, 0.14);
+  text-align: center;
+  backdrop-filter: blur(10px);
+  animation: introPop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes introPop {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.intro-logo-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.intro-logo {
+  width: 92px;
+  height: 92px;
+  filter: drop-shadow(0 10px 22px rgba(56, 189, 248, 0.32));
+  animation: logoFloat 3.4s ease-in-out infinite;
+}
+
+@keyframes logoFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.intro-spark {
+  position: absolute;
+  font-size: 1.05rem;
+  color: var(--accent-amber);
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.75);
+  animation: sparkTwinkle 2.2s ease-in-out infinite;
+}
+
+.spark-a {
+  top: 2px;
+  right: -14px;
+}
+
+.spark-b {
+  bottom: 8px;
+  left: -14px;
+  color: var(--accent-emerald);
+  animation-delay: 1.1s;
+}
+
+@keyframes sparkTwinkle {
+  0%, 100% { transform: scale(0.85) rotate(0deg); opacity: 0.65; }
+  50% { transform: scale(1.2) rotate(18deg); opacity: 1; }
+}
+
+.intro-title {
+  font-size: clamp(2rem, 5vw, 2.65rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  margin-bottom: 8px;
+  background: linear-gradient(95deg, #38bdf8 0%, #a78bfa 40%, #fbbf24 72%, #34d399 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(56, 189, 248, 0.25));
+}
+
+.intro-subtitle {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-bottom: 18px;
+}
+
+/* Decorative 2D Puzzle Tile Path Strip */
+.intro-tile-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.mini-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #ffffff;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 4px 0 rgba(0, 0, 0, 0.35);
+}
+
+.tile-cyan {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  border-bottom: 3px solid #0369a1;
+}
+
+.tile-violet {
+  background: linear-gradient(180deg, #a78bfa 0%, #7c3aed 100%);
+  border-bottom: 3px solid #5b21b6;
+}
+
+.tile-amber {
+  background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+  color: #1e1b4b;
+  border-bottom: 3px solid #b45309;
+}
+
+.tile-emerald {
+  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  border-bottom: 3px solid #047857;
+}
+
+.mini-arrow {
+  color: #7dd3fc;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+/* Chunky 2D Puzzle-Game Buttons */
+.intro-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.intro-actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
