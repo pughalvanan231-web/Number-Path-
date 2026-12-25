@@ -795,3 +795,269 @@
           : meta.description + (meta.explanation ? " " + meta.explanation : "");
         this.els.overlayRuleChange.classList.remove("hidden");
 
+        if (this.ruleChangeTimer) clearTimeout(this.ruleChangeTimer);
+        this.ruleChangeTimer = setTimeout(() => {
+          this.hideRuleChange();
+        }, 2600);
+      }
+    }
+
+    hideRuleChange() {
+      if (this.ruleChangeTimer) {
+        clearTimeout(this.ruleChangeTimer);
+        this.ruleChangeTimer = null;
+      }
+      if (this.els.overlayRuleChange) {
+        this.els.overlayRuleChange.classList.add("hidden");
+      }
+    }
+
+    hideOverlays() {
+      this.els.overlayVictory.classList.add("hidden");
+      this.els.overlayDefeat.classList.add("hidden");
+      this.hidePause();
+      this.hideRuleChange();
+      this.hideMasterGate();
+    }
+
+    isPauseOpen() {
+      return Boolean(
+        this.els.overlayPause && !this.els.overlayPause.classList.contains("hidden")
+      );
+    }
+
+    showPause() {
+      if (this.els.overlayPause) {
+        this.els.overlayPause.classList.remove("hidden");
+      }
+    }
+
+    hidePause() {
+      if (this.els.overlayPause) {
+        this.els.overlayPause.classList.add("hidden");
+      }
+    }
+
+    isMasterGateOpen() {
+      return Boolean(
+        this.els.overlayMasterGate && !this.els.overlayMasterGate.classList.contains("hidden")
+      );
+    }
+
+    showMasterGate(mgState, feedback = "", isError = false) {
+      if (!this.els.overlayMasterGate || !mgState) return;
+      this.updateMasterGate(mgState, feedback, isError);
+      this.els.overlayMasterGate.classList.remove("hidden");
+    }
+
+    updateMasterGate(mgState, feedback = "", isError = false) {
+      if (!mgState) return;
+      const sealEls = this.els.masterGateSeals
+        ? this.els.masterGateSeals.querySelectorAll(".gate-seal")
+        : [];
+      mgState.stages.forEach((st, idx) => {
+        const el = sealEls[idx];
+        if (!el) return;
+        el.classList.toggle("is-solved", Boolean(st.solved));
+        el.classList.toggle("is-active", !st.solved && idx === mgState.stageIndex);
+        const icon = el.querySelector(".gate-seal-icon");
+        if (icon) icon.textContent = st.solved ? "🔓" : idx === mgState.stageIndex ? "⚡" : "🔒";
+      });
+
+      const activeStage =
+        mgState.stages[Math.min(mgState.stageIndex, mgState.stages.length - 1)];
+      if (activeStage) {
+        this.els.masterGateStageTitle.textContent = activeStage.title;
+        this.els.masterGatePrompt.textContent = activeStage.prompt;
+        this.els.masterGateHint.textContent = activeStage.hint;
+        activeStage.choices.forEach((val, idx) => {
+          const btn = this.els.btnGateChoices[idx];
+          if (!btn) return;
+          btn.textContent = String(val);
+          btn.dataset.value = String(val);
+        });
+      }
+      if (this.els.masterGateFeedback) {
+        this.els.masterGateFeedback.textContent = feedback || "";
+        this.els.masterGateFeedback.className =
+          "master-gate-feedback " + (feedback ? (isError ? "is-err" : "is-ok") : "");
+      }
+    }
+
+    hideMasterGate() {
+      if (this.els.overlayMasterGate) {
+        this.els.overlayMasterGate.classList.add("hidden");
+      }
+    }
+
+    showVictory({ stars, score, moves, par, hasNext, isTutorial, customTitle, customSubtitle, breakdown }) {
+      const filled = "★".repeat(stars);
+      const empty = "☆".repeat(3 - stars);
+      this.els.victoryStars.textContent = filled + empty;
+      if (this.els.victoryTitle) {
+        this.els.victoryTitle.textContent = customTitle
+          ? customTitle
+          : isTutorial
+          ? "Tutorial Complete!"
+          : hasNext
+          ? "Path Complete!"
+          : "Ultimate Victory!";
+      }
+      this.els.victorySubtitle.textContent = customSubtitle
+        ? customSubtitle
+        : "Solved in " + moves + " moves (Par " + par + ") · Score: " + score.toLocaleString() + " pts";
+      if (this.els.victoryBreakdown && breakdown) {
+        this.els.victoryBreakdown.innerHTML =
+          '<div class="breakdown-row"><span>Tiles &amp; Checkpoints</span><strong>+' + breakdown.pathScore.toLocaleString() + " pts</strong></div>" +
+          '<div class="breakdown-row"><span>Level Clear Bonus</span><strong>+' + breakdown.clearBonus.toLocaleString() + " pts</strong></div>" +
+          '<div class="breakdown-row"><span>No-Mistakes Bonus</span><strong>+' + breakdown.noMistakeBonus.toLocaleString() + " pts</strong></div>" +
+          '<div class="breakdown-row"><span>Remaining Lives (' + breakdown.livesCount + ' ♥)</span><strong>+' + breakdown.livesBonus.toLocaleString() + " pts</strong></div>" +
+          '<div class="breakdown-row"><span>Speed &amp; Star Rating</span><strong>+' + breakdown.efficiency.toLocaleString() + " pts</strong></div>";
+      }
+      this.els.btnVictoryNext.textContent = hasNext ? "Next Level →" : "All Levels Clear!";
+      this.els.btnVictoryNext.disabled = !hasNext;
+      this.els.overlayVictory.classList.remove("hidden");
+    }
+
+    showDefeat(reasonOrOpts, canUndo = false, finalScore = 0) {
+      const opts =
+        typeof reasonOrOpts === "object" && reasonOrOpts !== null
+          ? reasonOrOpts
+          : { title: "GAME OVER", reason: reasonOrOpts, canUndo, finalScore };
+      if (this.els.defeatTitle) {
+        this.els.defeatTitle.textContent = opts.title || "GAME OVER";
+      }
+      this.els.defeatReason.textContent = opts.reason || "Out of lives.";
+      if (this.els.defeatScore) {
+        const displayScore = opts.finalScore !== undefined ? opts.finalScore : 0;
+        this.els.defeatScore.textContent = "Final Score: " + displayScore.toLocaleString() + " pts";
+      }
+      const allowUndo = Boolean(opts.canUndo && !opts.hideUndo);
+      this.els.btnDefeatUndo.disabled = !allowUndo;
+      this.els.btnDefeatUndo.classList.toggle("hidden", !allowUndo);
+      this.els.overlayDefeat.classList.remove("hidden");
+    }
+
+    renderMainMenu() {
+      const levels = NumberPath.LEVELS;
+      const grid = this.els.menuLevelsGrid;
+      grid.innerHTML = "";
+
+      let completedCount = 0;
+      let totalStars = 0;
+      let totalScore = 0;
+
+      levels.forEach((lvl, idx) => {
+        const rec = this.getLevelRecord(lvl.id);
+        const unlocked = this.isLevelUnlocked(idx);
+        const completed = Boolean(rec && rec.completed);
+        const stars = rec ? rec.stars : 0;
+        const bestScore = rec && rec.bestScore ? rec.bestScore : 0;
+
+        if (completed) completedCount += 1;
+        totalStars += stars;
+        totalScore += bestScore;
+
+        const card = document.createElement("article");
+        card.className =
+          "menu-level-card " +
+          (completed ? "is-completed" : unlocked ? "is-unlocked" : "is-locked");
+
+        const ruleMeta = NumberPath.Rules.getRuleMeta(lvl.rule);
+        const badgeHtml = completed
+          ? '<span class="menu-status-badge badge-completed">✓ COMPLETED</span>'
+          : unlocked
+          ? '<span class="menu-status-badge badge-ready">UNLOCKED</span>'
+          : '<span class="menu-status-badge badge-locked">🔒 LOCKED</span>';
+
+        const starStr = "★".repeat(stars) + "☆".repeat(3 - stars);
+        const bestScoreStr = completed ? bestScore.toLocaleString() + " pts" : "—";
+        const bestMovesStr = completed ? rec.bestMoves + " (Par " + lvl.par + ")" : "Par " + lvl.par;
+
+        const btnClass = completed
+          ? "btn-replay-level"
+          : unlocked
+          ? "btn-play-level"
+          : "btn-locked-level";
+        const btnLabel = completed
+          ? "↻ Replay Level"
+          : unlocked
+          ? "▶ Play Level"
+          : "🔒 Complete Level " + idx;
+
+        card.innerHTML =
+          '<div>' +
+          '  <div class="menu-card-top">' +
+          '    <span class="menu-card-num">LEVEL ' + lvl.id + "</span>" +
+               badgeHtml +
+          "  </div>" +
+          '  <div class="menu-card-meta-row">' +
+          '    <span class="rule-badge ' + ruleMeta.badgeClass + '">' + ruleMeta.label + "</span>" +
+          '    <span class="menu-card-stars" aria-label="' + stars + ' of 3 stars">' + starStr + "</span>" +
+          "  </div>" +
+          "</div>" +
+          "<div>" +
+          '  <h4 class="menu-card-title">' + lvl.name + "</h4>" +
+          '  <p class="menu-card-sub">' + (lvl.subtitle || (lvl.rows + "×" + lvl.cols + " Grid")) + "</p>" +
+          "</div>" +
+          '<div class="menu-card-scores">' +
+          '  <div class="menu-card-score-item">' +
+          '    <span class="menu-card-score-label">Best Score</span>' +
+          '    <span class="menu-card-score-val">' + bestScoreStr + "</span>" +
+          "  </div>" +
+          '  <div class="menu-card-score-item">' +
+          '    <span class="menu-card-score-label">Best Moves</span>' +
+          '    <span class="menu-card-score-val">' + bestMovesStr + "</span>" +
+          "  </div>" +
+          "</div>" +
+          '<button type="button" class="menu-card-btn ' + btnClass + '">' + btnLabel + "</button>";
+
+        const actionBtn = card.querySelector(".menu-card-btn");
+        actionBtn.addEventListener("click", () => {
+          if (!unlocked) {
+            if (this.callbacks.onLockedClick) this.callbacks.onLockedClick();
+            this.showMenuToast("Complete Level " + idx + " first to unlock Level " + lvl.id + "!");
+            return;
+          }
+          this.hideMainMenu();
+          this.hideIntro();
+          this.callbacks.onSelectLevel(idx);
+          if (this.callbacks.onPlayFromIntro) this.callbacks.onPlayFromIntro();
+        });
+
+        grid.appendChild(card);
+      });
+
+      const pct = Math.round((completedCount / levels.length) * 100);
+      this.els.menuProgressPercent.textContent = pct + "%";
+      this.els.menuProgressFill.style.width = pct + "%";
+      this.els.menuProgressBar.setAttribute("aria-valuenow", String(pct));
+      this.els.menuCompletedCount.textContent = completedCount + " / " + levels.length;
+      this.els.menuBestScore.textContent = totalScore.toLocaleString() + " pts";
+      this.els.menuStarsCount.textContent = "★ " + totalStars + " / " + levels.length * 3;
+
+      const highestIdx = this.getHighestUnlockedIndex();
+      const highestLvl = levels[highestIdx];
+      this.els.menuContinueLabel.textContent =
+        completedCount === levels.length
+          ? "Replay Level " + highestLvl.id
+          : completedCount === 0
+          ? "Play Level 1"
+          : "Continue: Level " + highestLvl.id;
+    }
+
+    openHowToModal() {
+      this.els.modalHowTo.classList.remove("hidden");
+    }
+
+    closeModals() {
+      this.els.modalHowTo.classList.add("hidden");
+    }
+
+    isModalOpen() {
+      return !this.els.modalHowTo.classList.contains("hidden");
+    }
+  }
+
+  NumberPath.UI = UIController;
+})(window);
